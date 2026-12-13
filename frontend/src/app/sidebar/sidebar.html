@@ -1,0 +1,57 @@
+<h1>Document Q&amp;A</h1>
+
+<label
+  class="drop"
+  [class.dragging]="dragging()"
+  [class.busy]="indexing()"
+  (dragover)="$event.preventDefault(); dragging.set(true)"
+  (dragleave)="dragging.set(false)"
+  (drop)="onDrop($event)"
+>
+  <input
+    class="visually-hidden"
+    type="file"
+    accept=".pdf,.docx,.txt,.md"
+    [disabled]="!!indexing()"
+    (change)="onPick($event)"
+  />
+  @if (indexing()) {
+    <span class="drop-title" role="status">Indexing {{ indexing() }}…</span>
+    <span class="drop-hint">Large files can take a minute.</span>
+  } @else {
+    <span class="drop-title">Add a document</span>
+    <span class="drop-hint">Drop a file here or click to choose. PDF, Word, text or Markdown, up to 20&nbsp;MB.</span>
+  }
+</label>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+<h2>Your documents</h2>
+<ul class="documents">
+  @for (name of documents(); track name) {
+    <li>
+      <label class="document">
+        <input type="checkbox" [checked]="isSelected(name)" (change)="toggle(name)" />
+        <span class="name" [title]="name">{{ name }}</span>
+      </label>
+      <button type="button" class="delete" (click)="remove(name)" [attr.aria-label]="'Delete ' + name" title="Delete">
+        ✕
+      </button>
+    </li>
+  } @empty {
+    <li class="empty">None yet. Add one above.</li>
+  }
+</ul>
+
+@if (documents().length) {
+  <p class="scope">
+    @if (api.selected().length) {
+      Questions search the {{ api.selected().length }} ticked
+      {{ api.selected().length === 1 ? 'document' : 'documents' }}.
+    } @else {
+      Questions search every document. Tick some to narrow the search.
+    }
+  </p>
+}

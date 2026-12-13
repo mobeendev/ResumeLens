@@ -1,0 +1,48 @@
+<div class="log" #log aria-live="polite">
+  @for (turn of turns(); track $index; let i = $index) {
+    <section class="turn">
+      <p class="question">{{ turn.question }}</p>
+
+      @if (turn.response; as response) {
+        <div class="answer">
+          <p class="answer-text">@for (part of parts(response.answer); track $index) {@if (isCitation(part)) {<mark>{{ part }}</mark>} @else {{{ part }}}}</p>
+          @if (response.sources.length) {
+            <ul class="sources" aria-label="Sources">
+              @for (source of response.sources; track source.number) {
+                <li class="chip" [title]="source.snippet">
+                  <mark class="chip-number">{{ source.number }}</mark>
+                  <span class="chip-name">{{ source.name }}</span>
+                  @if (source.page) {
+                    <span class="chip-page">page {{ source.page }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      } @else if (turn.error) {
+        <div class="failed" role="alert">
+          <p>{{ turn.error }}</p>
+          <button type="button" (click)="retry(i)" [disabled]="thinking()">Try again</button>
+        </div>
+      } @else {
+        <p class="thinking">Thinking…</p>
+      }
+    </section>
+  } @empty {
+    <p class="empty">Upload a document and ask a question.</p>
+  }
+</div>
+
+<form class="ask" (submit)="send($event)">
+  <label class="visually-hidden" for="question">Question</label>
+  <input
+    id="question"
+    type="text"
+    autocomplete="off"
+    placeholder="Ask about your documents"
+    [value]="text()"
+    (input)="text.set($any($event.target).value)"
+  />
+  <button type="submit" [disabled]="thinking() || !text().trim()">Ask</button>
+</form>
