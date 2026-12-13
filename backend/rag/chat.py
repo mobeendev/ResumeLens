@@ -23,17 +23,30 @@ def ask(question, names):
     if not chunks:
         return {"answer": "There are no documents to search. Upload a document first.", "sources": []}
 
-    numbered = "\n\n".join(f"[{number}] {chunk.page_content}" for number, chunk in enumerate(chunks, start=1))
+    # Chunks from the same file and page share one number, so each page is cited and shown once.
+    # The best-matching page comes first (dicts keep insertion order). Within a page, chunks go
+    # back into reading order: in the order the search ranks them, the model mixes up list rows.
+    pages = {}
+    for chunk in chunks:
+        pages.setdefault((chunk.metadata["source"], chunk.metadata.get("page")), []).append(chunk)
+    for page_chunks in pages.values():
+        # Files indexed before "start" existed get 0, so they keep the search order.
+        page_chunks.sort(key=lambda chunk: chunk.metadata.get("start", 0))
+
+    numbered = "\n\n".join(
+        f"[{number}] " + "\n\n".join(chunk.page_content for chunk in page_chunks)
+        for number, page_chunks in enumerate(pages.values(), start=1)
+    )
     reply = llm.invoke([
         ("system", SYSTEM_PROMPT),
         ("human", f"Sources:\n\n{numbered}\n\nQuestion: {question}"),
     ])
 
     sources = []
-    for number, chunk in enumerate(chunks, start=1):
-        source = {"number": number, "name": chunk.metadata["source"], "snippet": chunk.page_content[:200]}
-        if "page" in chunk.metadata:
-            source["page"] = chunk.metadata["page"]
+    for number, ((name, page), page_chunks) in enumerate(pages.items(), start=1):
+        source = {"number": number, "name": name, "snippet": page_chunks[0].page_content[:200]}
+        if page is not None:
+            source["page"] = page
         sources.append(source)
 
     return {"answer": reply.text, "sources": sources}

@@ -10,32 +10,50 @@
   padding: 32px 40px 16px;
 }
 
+/* One centred reading column: the questions, answers and the question box share its width. */
 .turn,
 .empty,
 .ask {
   max-width: 70ch;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .turn {
-  margin-bottom: 32px;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 36px;
 }
 
+/* Your question sits on the right, the answer reads full width on the left. */
 .question {
-  display: inline-block;
-  margin: 0 0 12px;
+  align-self: flex-end;
+  max-width: 85%;
+  margin: 0 0 14px;
   padding: 8px 14px;
-  border-radius: 14px 14px 14px 4px;
+  border-radius: 14px 14px 4px 14px;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
+.answer {
+  animation: rise 0.35s ease-out both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* .answer-text is filled with [innerHTML], so its inner styles are in src/styles.css. */
 .answer-text {
-  margin: 0;
   font-family: var(--reading);
   font-size: 17px;
   line-height: 1.6;
-  white-space: pre-wrap;
 }
 
 /* The highlighter: citations in the text and on the chips use the same mark. */
@@ -44,13 +62,6 @@ mark {
   border-radius: 2px;
   background: var(--highlight);
   color: var(--ink);
-}
-
-.answer-text mark {
-  font-family: var(--ui);
-  font-size: 13px;
-  font-weight: 600;
-  vertical-align: 2px;
 }
 
 .sources {
@@ -77,6 +88,15 @@ mark {
 
 .chip-number {
   font-weight: 600;
+  background: linear-gradient(var(--highlight), var(--highlight)) no-repeat;
+  background-size: 100% 100%;
+  animation: ink-in 0.5s 0.35s var(--sweep) both;
+}
+
+@keyframes ink-in {
+  from {
+    background-size: 0 100%;
+  }
 }
 
 .chip-name {
@@ -90,15 +110,75 @@ mark {
   color: var(--ink-soft);
 }
 
-.thinking {
-  margin: 0;
-  color: var(--ink-soft);
-  animation: pulse 1.4s ease-in-out infinite;
+/*
+ * Waiting for an answer: placeholder lines that a highlighter strokes across, one after another.
+ * With reduced motion the strokes stay still and half-drawn.
+ */
+.searching {
+  display: grid;
+  gap: 12px;
 }
 
-@keyframes pulse {
-  50% {
-    opacity: 0.45;
+.searching-label {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.lines {
+  display: grid;
+  gap: 10px;
+  max-width: 52ch;
+}
+
+.lines span {
+  position: relative;
+  height: 11px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--rule);
+}
+
+.lines span:nth-child(2) {
+  width: 88%;
+}
+
+.lines span:nth-child(3) {
+  width: 58%;
+}
+
+.lines span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--highlight);
+  transform-origin: left;
+  transform: scaleX(0.5);
+  animation: stroke 2.1s var(--sweep) infinite;
+}
+
+.lines span:nth-child(2)::after {
+  animation-delay: 0.3s;
+}
+
+.lines span:nth-child(3)::after {
+  animation-delay: 0.6s;
+}
+
+@keyframes stroke {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  45% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  75%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
   }
 }
 
@@ -116,16 +196,37 @@ mark {
 }
 
 .empty {
+  padding-top: 12vh;
+}
+
+.empty-title {
+  margin: 0 0 8px;
+  font-family: var(--reading);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.empty-text {
+  max-width: 46ch;
   margin: 0;
   font-family: var(--reading);
-  font-size: 20px;
+  font-size: 17px;
+  line-height: 1.6;
   color: var(--ink-soft);
+}
+
+.empty-text mark {
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .ask {
   display: flex;
   gap: 8px;
-  margin: 0 40px 24px;
+  width: calc(100% - 80px); /* the same 40px side gaps as .log */
+  margin-bottom: 24px;
   padding: 6px;
   border: 1px solid var(--rule);
   border-radius: 10px;
@@ -150,7 +251,7 @@ mark {
   border: none;
   border-radius: 7px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-ink);
   font-weight: 600;
 }
 
@@ -166,7 +267,8 @@ mark {
   .ask {
     position: sticky; /* the whole page scrolls on phones; keep the question box in view */
     bottom: 18px;
-    margin: 0 18px 18px;
+    width: calc(100% - 36px);
+    margin-bottom: 18px;
     box-shadow: 0 18px 0 var(--paper); /* covers the gap below it, so answers don't show through */
   }
 }

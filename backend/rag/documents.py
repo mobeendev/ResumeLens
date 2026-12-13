@@ -30,13 +30,17 @@ def add_document(name, data):
             loader = TextLoader(str(path), encoding="utf-8")
         pages = loader.load()
 
-        splitter = RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
+        # add_start_index records where each chunk starts on its page (or in its file).
+        splitter = RecursiveCharacterTextSplitter(
+            chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP, add_start_index=True
+        )
         chunks = splitter.split_documents(pages)
         if not chunks:
             raise ValueError("No text found in the file. Scanned PDFs need OCR.")
 
         for chunk in chunks:
-            metadata = {"source": name}
+            # start: lets chat.py put a page's chunks back in reading order
+            metadata = {"source": name, "start": chunk.metadata["start_index"]}
             if extension == ".pdf":
                 metadata["page"] = chunk.metadata["page"] + 1  # PyPDFLoader counts from 0
             chunk.metadata = metadata

@@ -10,6 +10,12 @@ export class Api {
   /** File names ticked in the sidebar. Empty means "search every document". */
   readonly selected = signal<string[]>([]);
 
+  /** While a question is being answered: the file names it searches ([] = every document). null when idle. */
+  readonly searching = signal<string[] | null>(null);
+
+  /** The latest answer's sources: file name → its source numbers, marked in the sidebar. */
+  readonly lastSources = signal<Record<string, number[]>>({});
+
   upload(file: File) {
     const form = new FormData();
     form.append('file', file); // the key must match `file: UploadFile` in main.py

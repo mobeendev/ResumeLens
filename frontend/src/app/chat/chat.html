@@ -5,7 +5,7 @@
 
       @if (turn.response; as response) {
         <div class="answer">
-          <p class="answer-text">@for (part of parts(response.answer); track $index) {@if (isCitation(part)) {<mark>{{ part }}</mark>} @else {{{ part }}}}</p>
+          <div class="answer-text" [innerHTML]="turn.html"></div>
           @if (response.sources.length) {
             <ul class="sources" aria-label="Sources">
               @for (source of response.sources; track source.number) {
@@ -26,11 +26,20 @@
           <button type="button" (click)="retry(i)" [disabled]="thinking()">Try again</button>
         </div>
       } @else {
-        <p class="thinking">Thinking…</p>
+        <div class="searching" role="status">
+          <p class="searching-label">Searching {{ scope(turn) }} and writing an answer…</p>
+          <div class="lines" aria-hidden="true"><span></span><span></span><span></span></div>
+        </div>
       }
     </section>
   } @empty {
-    <p class="empty">Upload a document and ask a question.</p>
+    <div class="empty">
+      <p class="empty-title">Ask your documents</p>
+      <p class="empty-text">
+        Add a file on the left, then ask about it. Every answer points to the pages it came from, marked like
+        <mark>[1]</mark>.
+      </p>
+    </div>
   }
 </div>
 

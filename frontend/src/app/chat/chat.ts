@@ -1,5 +1,8 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 
+import { marked } from 'marked';
+import { finalize } from 'rxjs';
+
 import { Api, errorMessage } from '../api';
 import { AskResponse } from '../models';
 
@@ -7,6 +10,7 @@ interface Turn {
   question: string;
   documents: string[]; // what was ticked when it was asked, so Retry asks the same thing
   response?: AskResponse;
+  html?: string; // the answer's Markdown (tables, lists, bold) as HTML
   error?: string;
 }
 
@@ -40,19 +44,32 @@ export class Chat {
   private run(index: number) {
     const turn = this.turns()[index];
     this.thinking.set(true);
+    this.api.searching.set(turn.documents); // the sidebar animates these while we wait
+    this.api.lastSources.set({});
     this.scrollDown();
-    this.api.ask(turn.question, turn.documents).subscribe({
-      next: (response) => {
-        this.update(index, { response });
-        this.thinking.set(false);
-        this.scrollDown();
-      },
-      error: (error) => {
-        this.update(index, { error: errorMessage(error) });
-        this.thinking.set(false);
-        this.scrollDown();
-      },
-    });
+    this.api
+      .ask(turn.question, turn.documents)
+      .pipe(
+        finalize(() => {
+          this.thinking.set(false);
+          this.api.searching.set(null);
+          this.scrollDown();
+        }),
+      )
+      .subscribe({
+        next: (response) => {
+          this.update(index, { response, html: toHtml(response.answer) });
+          this.api.lastSources.set(sourcesByFile(response));
+        },
+        error: (error) => this.update(index, { error: errorMessage(error) }),
+      });
+  }
+
+  /** What the waiting animation says is being searched. */
+  protected scope(turn: Turn) {
+    const count = turn.documents.length;
+    if (!count) return 'your documents';
+    return count === 1 ? turn.documents[0] : `${count} ticked documents`;
   }
 
   private update(index: number, changes: Partial<Turn>) {
@@ -65,13 +82,22 @@ export class Chat {
       log.scrollTop = log.scrollHeight;
     });
   }
+}
 
-  /** Splits an answer so its [1], [2] … markers can be highlighted. */
-  protected parts(answer: string) {
-    return answer.split(/(\[\d+\])/).filter((part) => part !== '');
-  }
+/**
+ * Renders the model's Markdown and highlights its [1], [2] ... citations.
+ * Angular's sanitizer cleans the result when it is bound with [innerHTML].
+ */
+function toHtml(answer: string) {
+  const html = marked.parse(answer, { async: false });
+  return html.replace(/\[(\d+)\]/g, '<mark>[$1]</mark>');
+}
 
-  protected isCitation(part: string) {
-    return /^\[\d+\]$/.test(part);
+/** { "report.pdf": [1, 3], … }: which source numbers came from each file. */
+function sourcesByFile(response: AskResponse) {
+  const byFile: Record<string, number[]> = {};
+  for (const source of response.sources) {
+    (byFile[source.name] ??= []).push(source.number);
   }
+  return byFile;
 }

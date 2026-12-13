@@ -16,8 +16,8 @@
     (change)="onPick($event)"
   />
   @if (indexing()) {
-    <span class="drop-title" role="status">Indexing {{ indexing() }}…</span>
-    <span class="drop-hint">Large files can take a minute.</span>
+    <span class="drop-title" role="status">Indexing<span class="visually-hidden"> {{ indexing() }}</span>…</span>
+    <span class="drop-hint">Reading the file and storing it for search. Large files can take a minute.</span>
   } @else {
     <span class="drop-title">Add a document</span>
     <span class="drop-hint">Drop a file here or click to choose. PDF, Word, text or Markdown, up to 20&nbsp;MB.</span>
@@ -30,18 +30,38 @@
 
 <h2>Your documents</h2>
 <ul class="documents">
-  @for (name of documents(); track name) {
-    <li>
+  @if (indexing()) {
+    <li class="indexing" aria-hidden="true">
+      <span class="name">{{ indexing() }}</span>
+      <span class="note">Indexing</span>
+    </li>
+  }
+  @for (name of documents(); track name; let i = $index) {
+    <li
+      [class.searching]="isSearched(name)"
+      [class.skipped]="isSkipped(name)"
+      [class.source]="sourceNumbers(name).length"
+      [style.--row]="i"
+    >
       <label class="document">
         <input type="checkbox" [checked]="isSelected(name)" (change)="toggle(name)" />
         <span class="name" [title]="name">{{ name }}</span>
       </label>
+      @if (sourceNumbers(name).length) {
+        <span class="marks" [title]="'Sources ' + sourceNumbers(name).join(', ') + ' in the last answer'">
+          @for (number of sourceNumbers(name); track number) {
+            <mark>{{ number }}</mark>
+          }
+        </span>
+      }
       <button type="button" class="delete" (click)="remove(name)" [attr.aria-label]="'Delete ' + name" title="Delete">
         ✕
       </button>
     </li>
   } @empty {
-    <li class="empty">None yet. Add one above.</li>
+    @if (!indexing()) {
+      <li class="empty">None yet. Add one above.</li>
+    }
   }
 </ul>
 

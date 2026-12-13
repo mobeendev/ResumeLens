@@ -5,8 +5,12 @@
   --ink-soft: #566375;
   --accent: #2d5ba8;
   --rule: #d8dee6;
-  --highlight: #ffe58a;
+  --highlight: #ffe58a; /* the highlighter: citations, searching, sources */
+  --on-ink: #ffffff; /* text on --ink and --accent */
+  --accent-soft: #eef3fb;
   --error: #b3261e;
+  --error-soft: #fbeae9;
+  --sweep: cubic-bezier(0.6, 0, 0.3, 1); /* a highlighter stroke: quick start, slow finish */
 
   --ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --reading: Charter, 'Iowan Old Style', 'Sitka Text', Cambria, Georgia, serif;
@@ -63,8 +67,97 @@ button:disabled {
   white-space: nowrap;
 }
 
+/*
+ * Answers: Markdown rendered to HTML and inserted with [innerHTML] in chat.html.
+ * Component styles don't reach inserted HTML, so these live here.
+ */
+.answer-text > :first-child {
+  margin-top: 0;
+}
+
+.answer-text > :last-child {
+  margin-bottom: 0;
+}
+
+.answer-text p,
+.answer-text ul,
+.answer-text ol {
+  margin: 0 0 0.8em;
+}
+
+.answer-text ul,
+.answer-text ol {
+  padding-left: 1.4em;
+}
+
+.answer-text h1,
+.answer-text h2,
+.answer-text h3,
+.answer-text h4 {
+  margin: 1.2em 0 0.4em;
+  font-size: 1em;
+}
+
+/* Citations are inked in once, when the answer arrives. */
+.answer-text mark {
+  padding: 0 3px;
+  border-radius: 2px;
+  background: linear-gradient(var(--highlight), var(--highlight)) no-repeat;
+  background-size: 100% 100%;
+  color: var(--ink);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  vertical-align: 2px;
+  animation: ink-in 0.5s 0.25s var(--sweep) both;
+}
+
+@keyframes ink-in {
+  from {
+    background-size: 0 100%;
+  }
+}
+
+.answer-text table {
+  display: block; /* lets a wide table scroll sideways instead of widening the page */
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0 0 0.8em;
+  border-collapse: collapse;
+  font-family: var(--ui);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.answer-text th,
+.answer-text td {
+  padding: 6px 10px;
+  border: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.answer-text th {
+  background: var(--paper);
+  font-weight: 600;
+}
+
+.answer-text td {
+  background: var(--surface);
+}
+
+.answer-text code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--rule);
+  font-size: 0.9em;
+}
+
+/* Every animation's resting state is a still highlight, so turning motion off loses nothing. */
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
   }

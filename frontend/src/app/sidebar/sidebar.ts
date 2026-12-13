@@ -56,6 +56,22 @@ export class Sidebar {
     });
   }
 
+  /** True while a question is searching this file (all files when none are ticked). */
+  isSearched(name: string) {
+    const searching = this.api.searching();
+    return searching !== null && (searching.length === 0 || searching.includes(name));
+  }
+
+  /** True while a question is searching other, ticked files but not this one. */
+  isSkipped(name: string) {
+    return this.api.searching() !== null && !this.isSearched(name);
+  }
+
+  /** The last answer's source numbers that came from this file. */
+  sourceNumbers(name: string) {
+    return this.api.lastSources()[name] ?? [];
+  }
+
   isSelected(name: string) {
     return this.api.selected().includes(name);
   }
