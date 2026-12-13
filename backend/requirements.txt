@@ -1,0 +1,14 @@
+# Web API
+fastapi[standard]       # FastAPI plus the uvicorn server and file-upload support
+python-dotenv           # reads the .env file
+
+# LangChain + OpenAI + Qdrant
+langchain-openai
+langchain-qdrant
+langchain-community     # document loaders
+langchain-text-splitters
+qdrant-client
+
+# File readers
+pypdf                   # PDF
+docx2txt                # Word .docx

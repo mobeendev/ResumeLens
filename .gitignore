@@ -1,0 +1,16 @@
+# Secrets
+backend/.env
+
+# Python
+backend/venv/
+__pycache__/
+*.pyc
+
+# App data
+backend/uploads/
+backend/qdrant_data/
+
+# Angular / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
