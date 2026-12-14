@@ -1,10 +1,14 @@
 from langchain_openai import OpenAIEmbeddings
-from langchain_qdrant import QdrantVectorStore
+from langchain_qdrant import FastEmbedSparse, QdrantVectorStore, RetrievalMode
 from qdrant_client import QdrantClient, models
 
-from rag.config import COLLECTION, EMBEDDING_MODEL, EMBEDDING_SIZE, QDRANT_PATH
+from rag.config import COLLECTION, EMBEDDING_MODEL, EMBEDDING_SIZE, QDRANT_PATH, SPARSE_MODEL
 
 embeddings = OpenAIEmbeddings(model=EMBEDDING_MODEL)
+
+# Keyword (BM25) vectors, computed locally by fastembed: no API call. They catch exact
+# names, codes and reference lines that the meaning-based embeddings rank too low.
+sparse_embeddings = FastEmbedSparse(model_name=SPARSE_MODEL)
 
 # Qdrant running inside this process, saving to the qdrant_data/ folder.
 client = QdrantClient(path=QDRANT_PATH)
@@ -13,13 +17,22 @@ if not client.collection_exists(COLLECTION):
     client.create_collection(
         COLLECTION,
         vectors_config=models.VectorParams(size=EMBEDDING_SIZE, distance=models.Distance.COSINE),
+        # IDF: Qdrant weighs each word by how rare it is across all chunks (the BM25 part
+        # that makes "DeepSeek-R1" count for more than "paper"). The name is LangChain's default.
+        sparse_vectors_config={
+            "langchain-sparse": models.SparseVectorParams(modifier=models.Modifier.IDF)
+        },
     )
 
+# HYBRID: each search runs the embedding search and the keyword search, then merges the
+# two rankings (reciprocal rank fusion), so a chunk ranked high by either one comes up.
 # validate_collection_config=False: otherwise LangChain embeds a test string on
 # every start (an OpenAI call) just to check the size we set above.
 vector_store = QdrantVectorStore(
     client=client,
     collection_name=COLLECTION,
     embedding=embeddings,
+    sparse_embedding=sparse_embeddings,
+    retrieval_mode=RetrievalMode.HYBRID,
     validate_collection_config=False,
 )

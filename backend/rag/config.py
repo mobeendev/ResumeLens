@@ -6,6 +6,7 @@ load_dotenv()  # reads OPENAI_API_KEY from backend/.env into the environment
 CHAT_MODEL = "gpt-5.4-mini"
 EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_SIZE = 1536  # must match EMBEDDING_MODEL (3072 for text-embedding-3-large)
+SPARSE_MODEL = "Qdrant/bm25"  # keyword vectors for hybrid search (fastembed, runs locally)
 
 # Storage, relative to backend/
 UPLOAD_DIR = "uploads"

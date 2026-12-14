@@ -8,6 +8,7 @@ langchain-qdrant
 langchain-community     # document loaders
 langchain-text-splitters
 qdrant-client
+fastembed               # BM25 keyword vectors for hybrid search, computed locally
 
 # File readers
 pypdf                   # PDF
