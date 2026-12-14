@@ -8,9 +8,11 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_SIZE = 1536  # must match EMBEDDING_MODEL (3072 for text-embedding-3-large)
 SPARSE_MODEL = "Qdrant/bm25"  # keyword vectors for hybrid search (fastembed, runs locally)
 
+# Qdrant runs in Docker (docker-compose.yml in the repo root: docker compose up -d)
+QDRANT_URL = "http://localhost:6333"
+
 # Storage, relative to backend/
 UPLOAD_DIR = "uploads"
-QDRANT_PATH = "qdrant_data"
 COLLECTION = "documents"
 
 # Uploads

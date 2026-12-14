@@ -1,0 +1,14 @@
+# Qdrant for the backend, at http://localhost:6333 (dashboard: http://localhost:6333/dashboard).
+# From the repo folder:  docker compose up -d   (start)   docker compose stop   (stop)
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.15.1 # same version as qdrant-client in backend/requirements.lock.txt
+    ports:
+      - "127.0.0.1:6333:6333" # this PC only: the server has no API key
+    volumes:
+      # A Docker volume, not a Windows folder: Qdrant's docs warn that Windows folder mounts can lose data.
+      - qdrant_storage:/qdrant/storage
+    restart: unless-stopped # comes back whenever Docker Desktop starts
+
+volumes:
+  qdrant_storage:

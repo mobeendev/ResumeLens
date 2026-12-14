@@ -1,5 +1,5 @@
 @echo off
-rem Starts the backend (port 8000) and the frontend (port 4200), each in its own window,
+rem Starts Qdrant in Docker (port 6333), then the backend (port 8000) and the frontend (port 4200), each in its own window,
 rem then opens http://localhost:4200 once the frontend is ready.
 rem Double-click this file, or run .\run.cmd from the repo folder.
 rem To stop a part, press Ctrl+C in its window or close the window.
@@ -14,6 +14,20 @@ if not exist backend\venv\Scripts\python.exe (
 )
 if not exist backend\.env (
   echo backend\.env is missing. Copy backend\.env.example to backend\.env and put your OpenAI key in it.
+  pause
+  exit /b 1
+)
+
+rem Qdrant (the vector database) runs in Docker: docker-compose.yml. It must be up before the backend starts.
+where docker >nul 2>nul
+if errorlevel 1 (
+  echo Docker isn't installed, or this window started before it was. Install Docker Desktop, then open a new window.
+  pause
+  exit /b 1
+)
+docker compose up -d qdrant
+if errorlevel 1 (
+  echo Qdrant didn't start. Open Docker Desktop, wait until it says it's running, then run this again.
   pause
   exit /b 1
 )
