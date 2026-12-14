@@ -74,10 +74,64 @@ a {
   color: var(--ink);
 }
 
-iframe {
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.failed {
+  color: var(--error);
+}
+
+.pager {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: none;
+}
+
+.pager button:disabled {
+  opacity: 0.4;
+}
+
+.scroller {
   flex: 1;
+  overflow: auto;
+  padding: 12px;
+  background: var(--paper);
+}
+
+/* The page and its highlight boxes share one coordinate space. */
+.sheet {
+  position: relative;
   width: 100%;
-  border: none;
+}
+
+canvas {
+  display: block;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+/* The highlighter again: multiply keeps the printed text readable under the colour. */
+.box {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--highlight);
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 
 .passage {
@@ -93,7 +147,7 @@ iframe {
 }
 
 .passage-text {
-  margin: 0;
+  margin: 0 0 14px;
   font-family: var(--reading);
   font-size: 16px;
   line-height: 1.6;

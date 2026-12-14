@@ -1,5 +1,6 @@
 import json
 import re
+import time
 import traceback
 
 from fastembed.rerank.cross_encoder import TextCrossEncoder
@@ -9,8 +10,10 @@ from qdrant_client import models
 
 from rag.config import (
     CHAT_MODEL,
+    FOLLOWUP_PROMPT,
     HISTORY_ANSWER_CHARS,
     HISTORY_TURNS,
+    PRICES_PER_MILLION,
     RERANK_CANDIDATES,
     RERANK_MODEL,
     REWRITE_PROMPT,
@@ -20,7 +23,8 @@ from rag.config import (
 from rag.store import vector_store
 
 # No temperature: some models accept only the default. The prompt keeps answers to the sources.
-llm = ChatOpenAI(model=CHAT_MODEL)
+# stream_usage: without it, a streamed reply reports no token counts.
+llm = ChatOpenAI(model=CHAT_MODEL, stream_usage=True)
 
 # Scores how well a chunk answers the question, reading both together (the search only
 # compares them separately). Downloaded on first use, then runs locally: no API call.
@@ -28,15 +32,22 @@ reranker = TextCrossEncoder(RERANK_MODEL)
 
 
 def ask(question, names, history=()):
-    """Search now, then return a generator of NDJSON lines: {"sources": [...]} first,
-    then {"text": "..."} pieces of the answer as the model writes them, or {"error": "..."}.
+    """Search now, then return a generator of NDJSON lines, in this order:
+    {"sources": [...]}, {"debug": {...}} (what the search and reranker did),
+    {"text": "..."} pieces of the answer as the model writes them, {"followups": [...]}
+    (suggested next questions), {"stats": {...}} (time and tokens). If the model fails
+    mid-answer, an {"error": "..."} line replaces the rest.
 
     Everything that can be refused (a blank question) happens before the generator starts,
     so main.py can still turn it into a 400.
     """
+    started = time.perf_counter()
     question = question.strip()
     if not question:
         raise ValueError("Please type a question.")
+
+    timings = {}  # seconds per step, shown in the "Why this answer" panel
+    usage = []  # token counts of every model call
 
     # The last few finished exchanges, as chat messages. Their [n] citations are removed:
     # they pointed at an older list of sources, and the model would reuse the numbers.
@@ -50,8 +61,11 @@ def ask(question, names, history=()):
     # rewritten into a complete question first. The first question of a chat skips this.
     search = question
     if earlier:
-        search = llm.invoke([("system", REWRITE_PROMPT), *earlier, ("human", question)]).text.strip()
-        search = search or question
+        step = time.perf_counter()
+        reply = llm.invoke([("system", REWRITE_PROMPT), *earlier, ("human", question)])
+        usage.append(reply.usage_metadata)
+        search = reply.text.strip() or question
+        timings["rewrite"] = time.perf_counter() - step
         print(f"Follow-up searched as: {search}")
 
     search_filter = None
@@ -60,13 +74,22 @@ def ask(question, names, history=()):
             must=[models.FieldCondition(key="metadata.source", match=models.MatchAny(any=names))]
         )
 
-    chunks = vector_store.similarity_search(search, k=RERANK_CANDIDATES, filter=search_filter)
-    if not chunks:
+    step = time.perf_counter()  # includes the OpenAI call that embeds the question
+    found = vector_store.similarity_search_with_score(search, k=RERANK_CANDIDATES, filter=search_filter)
+    timings["search"] = time.perf_counter() - step
+    if not found:
         return iter([line(sources=[]), line(text="There are no documents to search. Upload a document first.")])
 
-    scores = list(reranker.rerank(search, [chunk.page_content for chunk in chunks]))
-    ranked = sorted(zip(scores, chunks), key=lambda pair: pair[0], reverse=True)
-    chunks = [chunk for _, chunk in ranked[:TOP_K]]
+    step = time.perf_counter()
+    scores = list(reranker.rerank(search, [chunk.page_content for chunk, _ in found]))
+    timings["rerank"] = time.perf_counter() - step
+    # Each candidate: (search rank, search score, reranker score, chunk), best reranker score first.
+    ranked = sorted(
+        ((rank, search_score, float(score), chunk) for rank, ((chunk, search_score), score) in enumerate(zip(found, scores), start=1)),
+        key=lambda candidate: candidate[2],
+        reverse=True,
+    )
+    chunks = [chunk for *_, chunk in ranked[:TOP_K]]
 
     # Chunks from the same file and page share one number, so each page is cited and shown once.
     # The best-matching page comes first (dicts keep insertion order). Within a page, chunks go
@@ -78,17 +101,36 @@ def ask(question, names, history=()):
         # Files indexed before "start" existed get 0, so they keep the search order.
         page_chunks.sort(key=lambda chunk: chunk.metadata.get("start", 0))
 
-    # Sources are built from metadata only. "text" is everything the model read for that
-    # source, shown in the preview pane for files the browser can't display.
+    # Sources are built from metadata only. "passages" are the chunks the model read for that
+    # source: the preview highlights them on the PDF page, or shows them for other files.
     sources = []
+    number_of = {}  # id(chunk) -> its source number, for the debug panel
     for number, ((name, page), page_chunks) in enumerate(pages.items(), start=1):
-        text = "\n\n".join(chunk.page_content for chunk in page_chunks)
-        source = {"number": number, "name": name, "snippet": text[:200], "text": text}
+        passages = [chunk.page_content for chunk in page_chunks]
+        source = {"number": number, "name": name, "snippet": passages[0][:200], "passages": passages}
         if page is not None:
             source["page"] = page
         sources.append(source)
+        number_of.update((id(chunk), number) for chunk in page_chunks)
 
-    numbered = "\n\n".join(f"[{source['number']}] {source['text']}" for source in sources)
+    debug = {
+        "question": question,
+        "searched": search if search != question else None,  # the rewritten follow-up
+        "candidates": [
+            {
+                "rank": rank,
+                "name": chunk.metadata["source"],
+                "page": chunk.metadata.get("page"),
+                "search_score": round(search_score, 4),
+                "rerank_score": round(rerank_score, 2),
+                "source": number_of.get(id(chunk)),  # None: not sent to the model
+                "snippet": chunk.page_content[:200],
+            }
+            for rank, search_score, rerank_score, chunk in ranked
+        ],
+    }
+
+    numbered = "\n\n".join(f"[{source['number']}] " + "\n\n".join(source["passages"]) for source in sources)
     messages = [
         ("system", SYSTEM_PROMPT),
         *earlier,
@@ -97,16 +139,57 @@ def ask(question, names, history=()):
 
     def stream():
         yield line(sources=sources)
+        yield line(debug=debug)
+
+        step = time.perf_counter()
+        answer = ""
         try:
             for piece in llm.stream(messages):
                 if piece.text:
+                    timings.setdefault("first_token", time.perf_counter() - step)
+                    answer += piece.text
                     yield line(text=piece.text)
+                if piece.usage_metadata:  # arrives on the last piece, which has no text
+                    usage.append(piece.usage_metadata)
         except Exception:
             # The response has already started, so this can't become a 500 any more.
             traceback.print_exc()  # the real message, in the backend terminal
             yield line(error="The server hit an error. The backend terminal shows the details.")
+            return
+        timings["answer"] = time.perf_counter() - step
+
+        # A failure here only loses the suggestions, never the answer that already streamed.
+        step = time.perf_counter()
+        try:
+            reply = llm.invoke([
+                ("system", FOLLOWUP_PROMPT),
+                ("human", f"Sources:\n\n{numbered}\n\nQuestion: {question}\n\nAnswer: {answer}"),
+            ])
+            usage.append(reply.usage_metadata)
+            followups = [re.sub(r"^[\s\-*•\d.)]+", "", text).strip() for text in reply.text.splitlines()]
+            # Only questions: the model sometimes repeats its answer as a line.
+            yield line(followups=[text for text in followups if text.endswith("?")][:3])
+        except Exception:
+            traceback.print_exc()
+        timings["followups"] = time.perf_counter() - step
+
+        timings["total"] = time.perf_counter() - started
+        yield line(stats={"seconds": {key: round(value, 2) for key, value in timings.items()}, **cost(usage)})
 
     return stream()
+
+
+def cost(usage):
+    """Tokens of every chat-model call, and their approximate price in US$.
+    Leaves out the question's embedding, which costs a tiny fraction of this."""
+    tokens = {"input": 0, "cached_input": 0, "output": 0}
+    for counts in filter(None, usage):
+        cached = (counts.get("input_token_details") or {}).get("cache_read", 0)
+        tokens["input"] += counts["input_tokens"] - cached
+        tokens["cached_input"] += cached
+        tokens["output"] += counts["output_tokens"]
+    dollars = sum(tokens[kind] * PRICES_PER_MILLION[kind] for kind in tokens) / 1_000_000
+    return {"tokens": tokens, "cost": round(dollars, 6)}
 
 
 def line(**fields):

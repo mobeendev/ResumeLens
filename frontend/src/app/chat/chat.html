@@ -1,5 +1,5 @@
 <div class="log" #log aria-live="polite">
-  @for (turn of turns(); track $index; let i = $index) {
+  @for (turn of turns(); track $index; let i = $index, last = $last) {
     <section class="turn">
       <p class="question">{{ turn.question }}</p>
 
@@ -11,7 +11,7 @@
       } @else if (turn.answer) {
         <div class="answer" [attr.aria-busy]="!turn.done">
           <div class="answer-text" [innerHTML]="turn.html"></div>
-          @if (turn.done && turn.sources?.length) {
+          @if (turn.written && turn.sources?.length) {
             <ul class="sources" aria-label="Sources">
               @for (source of turn.sources; track source.number) {
                 <li>
@@ -31,6 +31,18 @@
                 </li>
               }
             </ul>
+          }
+          @if (turn.written && turn.debug) {
+            <app-why [debug]="turn.debug" [stats]="turn.stats" />
+          }
+          @if (last && turn.followups?.length) {
+            <div class="followups" aria-label="Suggested questions">
+              @for (followup of turn.followups; track followup) {
+                <button type="button" class="followup" (click)="askFollowup(followup, turn)" [disabled]="thinking()">
+                  {{ followup }}
+                </button>
+              }
+            </div>
           }
         </div>
       } @else {

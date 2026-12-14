@@ -7,19 +7,55 @@
     }
   </p>
   @if (isPdf()) {
-    <a [href]="url()" target="_blank" rel="noopener">Open in a new tab</a>
+    <a [href]="fileUrl() + '#page=' + page()" target="_blank" rel="noopener">Open in a new tab</a>
   }
   <button type="button" class="close" (click)="close()" aria-label="Close the preview" title="Close (Esc)">×</button>
 </header>
 
 @if (isPdf()) {
-  <!-- A new iframe for each source: PDF viewers don't always move when only #page changes. -->
-  @for (url of [url()]; track url) {
-    <iframe [src]="frameUrl()" [title]="source().name + ', page ' + source().page"></iframe>
-  }
+  <div class="status" aria-live="polite">
+    @switch (state()) {
+      @case ('loading') {
+        <span>Loading page {{ page() }}…</span>
+      }
+      @case ('failed') {
+        <span class="failed">The PDF couldn't be shown. Try "Open in a new tab".</span>
+      }
+      @default {
+        @if (page() === source().page) {
+          <span>{{ found() ? 'The highlighted lines are what the answer used.' : "The passage couldn't be found on this page." }}</span>
+        } @else {
+          <span>Page {{ page() }}; the answer used page {{ source().page }}.</span>
+        }
+      }
+    }
+    @if (pages()) {
+      <span class="pager">
+        <button type="button" (click)="go(-1)" [disabled]="page() <= 1" aria-label="Previous page">‹</button>
+        {{ page() }} / {{ pages() }}
+        <button type="button" (click)="go(1)" [disabled]="page() >= pages()" aria-label="Next page">›</button>
+      </span>
+    }
+  </div>
+  <div class="scroller">
+    <div class="sheet" #sheet>
+      <canvas #canvas [attr.aria-label]="source().name + ', page ' + page()" role="img"></canvas>
+      @for (box of boxes(); track $index) {
+        <span
+          class="box"
+          [style.left.px]="box.left"
+          [style.top.px]="box.top"
+          [style.width.px]="box.width"
+          [style.height.px]="box.height"
+        ></span>
+      }
+    </div>
+  </div>
 } @else {
   <div class="passage">
     <p class="passage-label">The passage the answer used</p>
-    <p class="passage-text">{{ source().text }}</p>
+    @for (passage of source().passages; track $index) {
+      <p class="passage-text">{{ passage }}</p>
+    }
   </div>
 }

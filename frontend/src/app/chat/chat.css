@@ -197,6 +197,36 @@ mark {
   }
 }
 
+/* Suggested next questions: a click asks one. */
+.followups {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 14px;
+  animation: rise 0.35s ease-out both;
+}
+
+.followup {
+  max-width: 100%;
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  text-align: left;
+}
+
+.followup:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.followup:disabled {
+  opacity: 0.5;
+}
+
 .failed p {
   margin: 0 0 8px;
   color: var(--error);

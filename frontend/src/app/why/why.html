@@ -1,0 +1,69 @@
+<details>
+  <summary>
+    Why this answer
+    @if (stats(); as stats) {
+      <span class="summary-stats">{{ stats.seconds.total }} s, about {{ dollars(stats.cost) }}</span>
+    }
+  </summary>
+
+  @if (debug().searched; as searched) {
+    <p class="searched">Your follow-up was searched as: <q>{{ searched }}</q></p>
+  }
+
+  <p class="note">
+    The search found {{ debug().candidates.length }} chunks. The reranker scored each against the question (higher is
+    more relevant) and the best {{ kept() }} went to the model, merged into one source per page.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Reranker</th>
+        <th scope="col">Search rank</th>
+        <th scope="col">Chunk</th>
+        <th scope="col">Sent as</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (candidate of debug().candidates; track $index) {
+        <tr [class.kept]="candidate.source !== null">
+          <td class="number">{{ candidate.rerank_score }}</td>
+          <td class="number">{{ candidate.rank }}</td>
+          <td>
+            <span class="name">{{ candidate.name }}@if (candidate.page) {, page {{ candidate.page }}}</span>
+            <span class="snippet">{{ candidate.snippet }}</span>
+          </td>
+          <td>
+            @if (candidate.source !== null) {
+              <mark>[{{ candidate.source }}]</mark>
+            } @else {
+              <span class="left-out">left out</span>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  @if (stats(); as stats) {
+    <div class="stats">
+      <dl>
+        @for (step of steps(); track step.label) {
+          <div>
+            <dt>{{ step.label }}</dt>
+            <dd>{{ step.seconds }} s</dd>
+          </div>
+        }
+        <div class="total">
+          <dt>Total</dt>
+          <dd>{{ stats.seconds.total }} s</dd>
+        </div>
+      </dl>
+      <p class="note">
+        {{ stats.tokens.input + stats.tokens.cached_input }} tokens in ({{ stats.tokens.cached_input }} cached),
+        {{ stats.tokens.output }} out, about {{ dollars(stats.cost) }} for the chat model's calls. The question's
+        embedding costs a tiny fraction more.
+      </p>
+    </div>
+  }
+</details>
