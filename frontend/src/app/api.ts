@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Service, signal } from '@angular/core';
 
-import { AskResponse } from './models';
+import { AskEvent, Exchange, Source } from './models';
 
 @Service()
 export class Api {
@@ -15,6 +15,9 @@ export class Api {
 
   /** The latest answer's sources: file name → its source numbers, marked in the sidebar. */
   readonly lastSources = signal<Record<string, number[]>>({});
+
+  /** The source open in the preview pane, or null when it's closed. */
+  readonly preview = signal<Source | null>(null);
 
   upload(file: File) {
     const form = new FormData();
@@ -30,8 +33,38 @@ export class Api {
     return this.http.delete('/api/documents', { params: { name } });
   }
 
-  ask(question: string, documents: string[]) {
-    return this.http.post<AskResponse>('/api/ask', { question, documents });
+  /**
+   * Streams an answer: yields the sources, then the answer piece by piece (or an error).
+   * Uses fetch, not HttpClient, to read the reply while it arrives. A failed request throws
+   * an object shaped like HttpErrorResponse ({ status, error }), so errorMessage() handles both.
+   */
+  async *ask(question: string, documents: string[], history: Exchange[]): AsyncGenerator<AskEvent> {
+    let response: Response;
+    try {
+      response = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, documents, history }),
+      });
+    } catch {
+      throw { status: 0 };
+    }
+    if (!response.ok) {
+      throw { status: response.status, error: await response.json().catch(() => null) };
+    }
+
+    // One JSON object per line. A read can end mid-line, so the unfinished part waits for the next one.
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (buffer + value).split('\n');
+      buffer = lines.pop()!;
+      for (const line of lines) {
+        if (line) yield JSON.parse(line);
+      }
+    }
   }
 }
 

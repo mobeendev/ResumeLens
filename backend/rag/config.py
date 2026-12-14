@@ -21,8 +21,24 @@ MAX_UPLOAD_MB = 20
 CHUNK_SIZE = 1000  # characters
 CHUNK_OVERLAP = 150  # characters
 TOP_K = 5  # chunks sent to the model with each question
+# Reranker: the search fetches RERANK_CANDIDATES chunks, then a small cross-encoder (runs
+# locally) reads each one together with the question and keeps the best TOP_K.
+RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
+RERANK_CANDIDATES = 20
 
 SYSTEM_PROMPT = (
     "Answer only from the numbered sources. Cite them like [1]. "
-    "If the answer isn't in the sources, say so."
+    "If the answer isn't in the sources, say so. "
+    "Earlier messages only explain what the question means; take facts from the sources."
+)
+
+# Chat history: the last HISTORY_TURNS finished exchanges go with each question, each
+# answer cut to HISTORY_ANSWER_CHARS. A follow-up is first rewritten with REWRITE_PROMPT
+# into a question that makes sense alone, and that is what gets searched.
+HISTORY_TURNS = 3
+HISTORY_ANSWER_CHARS = 1500
+REWRITE_PROMPT = (
+    "Rewrite the user's last question so it makes sense without the conversation above. "
+    "Keep its meaning and language. If it already makes sense alone, repeat it unchanged. "
+    "Reply with the question only."
 )

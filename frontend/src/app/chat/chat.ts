@@ -1,16 +1,17 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 
 import { marked } from 'marked';
-import { finalize } from 'rxjs';
 
 import { Api, errorMessage } from '../api';
-import { AskResponse } from '../models';
+import { Exchange, Source } from '../models';
 
 interface Turn {
   question: string;
   documents: string[]; // what was ticked when it was asked, so Retry asks the same thing
-  response?: AskResponse;
+  sources?: Source[];
+  answer?: string; // grows while the answer streams in
   html?: string; // the answer's Markdown (tables, lists, bold) as HTML
+  done?: boolean; // the whole answer arrived: it can be sent as history
   error?: string;
 }
 
@@ -20,7 +21,7 @@ interface Turn {
   templateUrl: './chat.html',
 })
 export class Chat {
-  private api = inject(Api);
+  protected api = inject(Api);
   private log = viewChild.required<ElementRef<HTMLElement>>('log');
 
   protected turns = signal<Turn[]>([]);
@@ -41,28 +42,50 @@ export class Chat {
     this.run(index);
   }
 
-  private run(index: number) {
+  /** Starts over: the next question is sent without history. */
+  newChat() {
+    this.turns.set([]);
+    this.api.lastSources.set({});
+    this.api.preview.set(null);
+  }
+
+  private async run(index: number) {
     const turn = this.turns()[index];
+    // Finished exchanges before this one. The backend keeps only the last few.
+    const history: Exchange[] = this.turns()
+      .slice(0, index)
+      .filter((earlier) => earlier.done)
+      .map((earlier) => ({ question: earlier.question, answer: earlier.answer! }));
+
     this.thinking.set(true);
-    this.api.searching.set(turn.documents); // the sidebar animates these while we wait
+    this.api.searching.set(turn.documents); // the sidebar animates these until the sources arrive
     this.api.lastSources.set({});
     this.scrollDown();
-    this.api
-      .ask(turn.question, turn.documents)
-      .pipe(
-        finalize(() => {
-          this.thinking.set(false);
+
+    let answer = '';
+    try {
+      for await (const event of this.api.ask(turn.question, turn.documents, history)) {
+        if ('sources' in event) {
+          this.update(index, { sources: event.sources });
           this.api.searching.set(null);
+          this.api.lastSources.set(sourcesByFile(event.sources));
+        } else if ('text' in event) {
+          answer += event.text;
+          this.update(index, { answer, html: toHtml(answer) });
           this.scrollDown();
-        }),
-      )
-      .subscribe({
-        next: (response) => {
-          this.update(index, { response, html: toHtml(response.answer) });
-          this.api.lastSources.set(sourcesByFile(response));
-        },
-        error: (error) => this.update(index, { error: errorMessage(error) }),
-      });
+        } else {
+          throw { status: 500, error: { detail: event.error } };
+        }
+      }
+      this.update(index, { done: true });
+    } catch (error) {
+      this.update(index, { answer: undefined, html: undefined, error: errorMessage(error) });
+      this.api.lastSources.set({}); // the sidebar shouldn't mark sources of a failed answer
+    } finally {
+      this.thinking.set(false);
+      this.api.searching.set(null);
+      this.scrollDown();
+    }
   }
 
   /** What the waiting animation says is being searched. */
@@ -94,9 +117,9 @@ function toHtml(answer: string) {
 }
 
 /** { "report.pdf": [1, 3], … }: which source numbers came from each file. */
-function sourcesByFile(response: AskResponse) {
+function sourcesByFile(sources: Source[]) {
   const byFile: Record<string, number[]> = {};
-  for (const source of response.sources) {
+  for (const source of sources) {
     (byFile[source.name] ??= []).push(source.number);
   }
   return byFile;

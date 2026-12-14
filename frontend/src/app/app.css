@@ -1,12 +1,18 @@
 :host {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 260px minmax(0, 1fr);
   height: 100vh;
 }
 
+/* A chip opened a source: it gets a third column on the right. */
+:host(.previewing) {
+  grid-template-columns: 260px minmax(0, 1fr) minmax(340px, 42%);
+}
+
 @media (max-width: 720px) {
-  :host {
-    grid-template-columns: 1fr;
+  :host,
+  :host(.previewing) {
+    grid-template-columns: 1fr; /* the preview covers the screen instead (preview.css) */
     grid-template-rows: auto 1fr;
     height: auto;
     min-height: 100vh;

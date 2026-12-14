@@ -1,0 +1,25 @@
+<header>
+  <p class="title">
+    <mark>{{ source().number }}</mark>
+    <span class="name">{{ source().name }}</span>
+    @if (source().page) {
+      <span class="page">page {{ source().page }}</span>
+    }
+  </p>
+  @if (isPdf()) {
+    <a [href]="url()" target="_blank" rel="noopener">Open in a new tab</a>
+  }
+  <button type="button" class="close" (click)="close()" aria-label="Close the preview" title="Close (Esc)">×</button>
+</header>
+
+@if (isPdf()) {
+  <!-- A new iframe for each source: PDF viewers don't always move when only #page changes. -->
+  @for (url of [url()]; track url) {
+    <iframe [src]="frameUrl()" [title]="source().name + ', page ' + source().page"></iframe>
+  }
+} @else {
+  <div class="passage">
+    <p class="passage-label">The passage the answer used</p>
+    <p class="passage-text">{{ source().text }}</p>
+  </div>
+}

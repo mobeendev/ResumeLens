@@ -3,27 +3,35 @@
     <section class="turn">
       <p class="question">{{ turn.question }}</p>
 
-      @if (turn.response; as response) {
-        <div class="answer">
+      @if (turn.error) {
+        <div class="failed" role="alert">
+          <p>{{ turn.error }}</p>
+          <button type="button" (click)="retry(i)" [disabled]="thinking()">Try again</button>
+        </div>
+      } @else if (turn.answer) {
+        <div class="answer" [attr.aria-busy]="!turn.done">
           <div class="answer-text" [innerHTML]="turn.html"></div>
-          @if (response.sources.length) {
+          @if (turn.done && turn.sources?.length) {
             <ul class="sources" aria-label="Sources">
-              @for (source of response.sources; track source.number) {
-                <li class="chip" [title]="source.snippet">
-                  <mark class="chip-number">{{ source.number }}</mark>
-                  <span class="chip-name">{{ source.name }}</span>
-                  @if (source.page) {
-                    <span class="chip-page">page {{ source.page }}</span>
-                  }
+              @for (source of turn.sources; track source.number) {
+                <li>
+                  <button
+                    type="button"
+                    class="chip"
+                    [title]="source.snippet"
+                    [attr.aria-pressed]="api.preview() === source"
+                    (click)="api.preview.set(source)"
+                  >
+                    <mark class="chip-number">{{ source.number }}</mark>
+                    <span class="chip-name">{{ source.name }}</span>
+                    @if (source.page) {
+                      <span class="chip-page">page {{ source.page }}</span>
+                    }
+                  </button>
                 </li>
               }
             </ul>
           }
-        </div>
-      } @else if (turn.error) {
-        <div class="failed" role="alert">
-          <p>{{ turn.error }}</p>
-          <button type="button" (click)="retry(i)" [disabled]="thinking()">Try again</button>
         </div>
       } @else {
         <div class="searching" role="status">
@@ -44,6 +52,11 @@
 </div>
 
 <form class="ask" (submit)="send($event)">
+  @if (turns().length) {
+    <button type="button" class="new-chat" (click)="newChat()" [disabled]="thinking()" title="Start over: earlier questions are forgotten">
+      New chat
+    </button>
+  }
   <label class="visually-hidden" for="question">Question</label>
   <input
     id="question"
@@ -53,5 +66,5 @@
     [value]="text()"
     (input)="text.set($any($event.target).value)"
   />
-  <button type="submit" [disabled]="thinking() || !text().trim()">Ask</button>
+  <button type="submit" class="send" [disabled]="thinking() || !text().trim()">Ask</button>
 </form>

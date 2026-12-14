@@ -60,6 +60,14 @@ def list_documents():
     return sorted(file.name for file in folder.iterdir() if file.is_file())
 
 
+def document_path(name):
+    """The uploaded file, for the source preview."""
+    path = Path(UPLOAD_DIR) / Path(name).name  # base name only, as in add_document
+    if not path.is_file():
+        raise ValueError(f"{name} isn't uploaded.")
+    return path
+
+
 def delete_document(name):
     name = Path(name).name
     # File first: if another program has it open (Windows), nothing has changed yet.

@@ -71,8 +71,14 @@ mark {
   margin: 14px 0 0;
   padding: 0;
   list-style: none;
+  animation: rise 0.35s ease-out both;
 }
 
+.sources li {
+  max-width: 100%;
+}
+
+/* A chip opens its source in the preview pane. */
 .chip {
   display: flex;
   align-items: baseline;
@@ -83,7 +89,16 @@ mark {
   border-radius: 6px;
   background: var(--surface);
   font-size: 13px;
-  cursor: help;
+  text-align: left;
+}
+
+.chip:hover {
+  border-color: var(--accent);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .chip-number {
@@ -247,16 +262,27 @@ mark {
 }
 
 .ask button {
-  padding: 8px 18px;
-  border: none;
+  padding: 8px 14px;
   border-radius: 7px;
-  background: var(--accent);
-  color: var(--on-ink);
   font-weight: 600;
 }
 
 .ask button:disabled {
   opacity: 0.4;
+}
+
+.ask .send {
+  padding: 8px 18px;
+  border: none;
+  background: var(--accent);
+  color: var(--on-ink);
+}
+
+.ask .new-chat {
+  flex: none;
+  border: 1px solid var(--rule);
+  background: none;
+  color: var(--ink-soft);
 }
 
 @media (max-width: 720px) {

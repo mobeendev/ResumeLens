@@ -87,6 +87,7 @@ export class Sidebar {
     this.api.deleteDocument(name).subscribe({
       next: () => {
         this.api.selected.update((names) => names.filter((n) => n !== name));
+        if (this.api.preview()?.name === name) this.api.preview.set(null); // its file is gone
         this.load();
       },
       error: (error) => this.error.set(errorMessage(error)),
