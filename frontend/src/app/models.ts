@@ -1,3 +1,15 @@
+/** An uploaded file and the type the model gave it (type null until it's classified). */
+export interface DocumentInfo {
+  name: string;
+  type: string | null;
+  subtype: string | null;
+  details: Record<string, string>; // e.g. { item: 'Toyota Corolla', bank: '…' }
+  suggested: string | null; // for type Other: what the model would call it
+}
+
+/** Each document type and its subtypes, in the order the backend lists them. */
+export type DocumentTypes = Record<string, string[]>;
+
 export interface Source {
   number: number;
   name: string;

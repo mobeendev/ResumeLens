@@ -66,8 +66,49 @@ h2 {
   color: var(--error);
 }
 
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A type's (or subtype's) heading: its checkbox ticks every file under it. */
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.group-head input {
+  accent-color: var(--accent);
+}
+
+.count {
+  font-weight: 400;
+}
+
+.subgroup {
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--rule);
+}
+
+.subgroup .group-head {
+  font-weight: 500;
+}
+
+.hint {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
 .documents {
-  margin: 0;
+  margin: 0 0 6px;
   padding: 0;
   list-style: none;
 }
@@ -181,6 +222,21 @@ h2 {
   cursor: pointer;
 }
 
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* What the model copied from the file: "Toyota Corolla, Northbank, PKR 4,850,000". */
+.details {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .document input {
   accent-color: var(--accent);
 }
@@ -191,7 +247,7 @@ h2 {
   white-space: nowrap;
 }
 
-.delete {
+.icon {
   flex: none;
   width: 28px;
   height: 28px;
@@ -201,12 +257,59 @@ h2 {
   color: var(--ink-soft);
 }
 
+.icon:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .delete:hover {
   background: var(--error-soft);
   color: var(--error);
 }
 
+.documents li.retype {
+  gap: 8px;
+  padding: 6px 0 10px 24px;
+  font-size: 13px;
+}
+
+.retype label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.retype select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  font: inherit;
+}
+
+.save {
+  padding: 3px 10px;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--surface);
+  font: inherit;
+}
+
+.save:disabled {
+  opacity: 0.4;
+}
+
+.cancel {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+}
+
 .empty {
+  margin: 0;
   padding: 8px 0;
   color: var(--ink-soft);
 }

@@ -104,6 +104,7 @@ def ask(question, names, history=()):
     # Sources are built from metadata only. "passages" are the chunks the model read for that
     # source: the preview highlights them on the PDF page, or shows them for other files.
     sources = []
+    headings = []  # the line above each source's text for the model: which file it is
     number_of = {}  # id(chunk) -> its source number, for the debug panel
     for number, ((name, page), page_chunks) in enumerate(pages.items(), start=1):
         passages = [chunk.page_content for chunk in page_chunks]
@@ -111,6 +112,7 @@ def ask(question, names, history=()):
         if page is not None:
             source["page"] = page
         sources.append(source)
+        headings.append(heading(source, page_chunks[0].metadata))
         number_of.update((id(chunk), number) for chunk in page_chunks)
 
     debug = {
@@ -130,7 +132,9 @@ def ask(question, names, history=()):
         ],
     }
 
-    numbered = "\n\n".join(f"[{source['number']}] " + "\n\n".join(source["passages"]) for source in sources)
+    numbered = "\n\n".join(
+        f"{line}\n" + "\n\n".join(source["passages"]) for line, source in zip(headings, sources)
+    )
     messages = [
         ("system", SYSTEM_PROMPT),
         *earlier,
@@ -190,6 +194,22 @@ def cost(usage):
         tokens["output"] += counts["output_tokens"]
     dollars = sum(tokens[kind] * PRICES_PER_MILLION[kind] for kind in tokens) / 1_000_000
     return {"tokens": tokens, "cost": round(dollars, 6)}
+
+
+def heading(source, metadata):
+    """
+    '[1] From "cv.pdf", page 2. Resume; person: Sohaib Farooq'. Without the file, the model
+    guessed whose a passage was: an education section rarely names its person, so three
+    résumés' schools went to the wrong names. The type and details are there once the file is
+    classified.
+    """
+    text = f'[{source["number"]}] From "{source["name"]}"'
+    if "page" in source:
+        text += f", page {source['page']}"
+    about = [" / ".join(filter(None, [metadata.get("type"), metadata.get("subtype")]))]
+    about += [f"{name}: {value}" for name, value in metadata.get("details", {}).items()]
+    about = "; ".join(filter(None, about))
+    return f"{text}. {about}" if about else f"{text}."
 
 
 def line(**fields):

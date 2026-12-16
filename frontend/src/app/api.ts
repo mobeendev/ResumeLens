@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Service, signal } from '@angular/core';
 
-import { AskEvent, Exchange, Source } from './models';
+import { AskEvent, DocumentInfo, DocumentTypes, Exchange, Source } from './models';
 
 @Service()
 export class Api {
@@ -26,7 +26,15 @@ export class Api {
   }
 
   getDocuments() {
-    return this.http.get<string[]>('/api/documents');
+    return this.http.get<DocumentInfo[]>('/api/documents');
+  }
+
+  getTypes() {
+    return this.http.get<DocumentTypes>('/api/types');
+  }
+
+  setType(name: string, type: string, subtype: string | null) {
+    return this.http.put('/api/documents/type', { name, type, subtype });
   }
 
   deleteDocument(name: string) {

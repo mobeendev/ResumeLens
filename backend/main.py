@@ -13,6 +13,12 @@ class AskRequest(BaseModel):
     history: list[dict[str, str]] = []  # earlier exchanges: {"question": ..., "answer": ...}
 
 
+class TypeRequest(BaseModel):
+    name: str
+    type: str
+    subtype: str | None = None
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
@@ -29,6 +35,20 @@ def upload(file: UploadFile):
 @app.get("/api/documents")
 def list_documents():
     return documents.list_documents()
+
+
+@app.get("/api/types")
+def list_types():
+    return documents.list_types()
+
+
+@app.put("/api/documents/type")
+def set_type(request: TypeRequest):
+    try:
+        documents.set_type(request.name, request.type, request.subtype)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return {"changed": True}
 
 
 @app.get("/api/documents/file")

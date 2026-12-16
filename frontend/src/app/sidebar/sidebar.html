@@ -29,41 +29,110 @@
 }
 
 <h2>Your documents</h2>
-<ul class="documents">
-  @if (indexing()) {
+@if (indexing()) {
+  <ul class="documents">
     <li class="indexing" aria-hidden="true">
       <span class="name">{{ indexing() }}</span>
       <span class="note">Indexing</span>
     </li>
-  }
-  @for (name of documents(); track name; let i = $index) {
-    <li
-      [class.searching]="isSearched(name)"
-      [class.skipped]="isSkipped(name)"
-      [class.source]="sourceNumbers(name).length"
-      [style.--row]="i"
-    >
-      <label class="document">
-        <input type="checkbox" [checked]="isSelected(name)" (change)="toggle(name)" />
-        <span class="name" [title]="name">{{ name }}</span>
-      </label>
-      @if (sourceNumbers(name).length) {
-        <span class="marks" [title]="'Sources ' + sourceNumbers(name).join(', ') + ' in the last answer'">
-          @for (number of sourceNumbers(name); track number) {
-            <mark>{{ number }}</mark>
-          }
-        </span>
-      }
-      <button type="button" class="delete" (click)="remove(name)" [attr.aria-label]="'Delete ' + name" title="Delete">
-        ✕
-      </button>
-    </li>
-  } @empty {
-    @if (!indexing()) {
-      <li class="empty">None yet. Add one above.</li>
+  </ul>
+}
+
+@for (group of groups(); track group.label) {
+  <section class="group">
+    <label class="group-head">
+      <input
+        type="checkbox"
+        [checked]="allTicked(group.names)"
+        [indeterminate]="someTicked(group.names)"
+        (change)="tickAll(group.names)"
+      />
+      <span class="group-name">{{ group.label }}</span>
+      <span class="count" [attr.aria-label]="group.names.length + ' files'">{{ group.names.length }}</span>
+    </label>
+    @if (group.label === 'Not classified') {
+      <p class="hint">Uploaded before types existed. Set each one's type with ✎.</p>
     }
+    @for (sub of group.subgroups; track sub.subtype) {
+      <div [class.subgroup]="sub.subtype">
+        @if (sub.subtype) {
+          <label class="group-head">
+            <input
+              type="checkbox"
+              [checked]="allTicked(sub.names)"
+              [indeterminate]="someTicked(sub.names)"
+              (change)="tickAll(sub.names)"
+            />
+            <span class="group-name">{{ sub.subtype }}</span>
+            <span class="count" [attr.aria-label]="sub.names.length + ' files'">{{ sub.names.length }}</span>
+          </label>
+        }
+        <ul class="documents">
+          @for (item of sub.rows; track item.document.name) {
+            @let name = item.document.name;
+            <li
+              [class.searching]="isSearched(name)"
+              [class.skipped]="isSkipped(name)"
+              [class.source]="sourceNumbers(name).length"
+              [style.--row]="item.row"
+            >
+              <label class="document">
+                <input type="checkbox" [checked]="isSelected(name)" (change)="toggle(name)" />
+                <span class="text">
+                  <span class="name" [title]="name">{{ name }}</span>
+                  @if (summary(item.document)) {
+                    <span class="details" [title]="detailsTitle(item.document)">{{ summary(item.document) }}</span>
+                  }
+                </span>
+              </label>
+              @if (sourceNumbers(name).length) {
+                <span class="marks" [title]="'Sources ' + sourceNumbers(name).join(', ') + ' in the last answer'">
+                  @for (number of sourceNumbers(name); track number) {
+                    <mark>{{ number }}</mark>
+                  }
+                </span>
+              }
+              <button
+                type="button"
+                class="icon"
+                (click)="toggleEditing(item.document)"
+                [attr.aria-expanded]="editing() === name"
+                [attr.aria-label]="'Change the type of ' + name"
+                title="Change type"
+              >
+                ✎
+              </button>
+              <button type="button" class="icon delete" (click)="remove(name)" [attr.aria-label]="'Delete ' + name" title="Delete">
+                ✕
+              </button>
+            </li>
+            @if (editing() === name) {
+              <li class="retype">
+                <label>
+                  Type
+                  <select #picker (change)="picked.set(+$any($event.target).value)" (keydown.escape)="editing.set('')">
+                    @if (picked() < 0) {
+                      <option value="-1" disabled selected>Choose a type</option>
+                    }
+                    @for (choice of choices(); track choice.text; let i = $index) {
+                      <option [value]="i" [selected]="i === picked()">{{ choice.text }}</option>
+                    }
+                  </select>
+                </label>
+                <button type="button" class="save" [disabled]="!canSave(item.document)" (click)="saveType(name)">Save</button>
+                <button type="button" class="cancel" (click)="editing.set('')">Cancel</button>
+              </li>
+            }
+          }
+        </ul>
+      </div>
+    }
+  </section>
+} @empty {
+  @if (!indexing()) {
+    <p class="empty">None yet. Add one above.</p>
   }
-</ul>
+}
 
 @if (documents().length) {
   <p class="scope">
@@ -71,7 +140,7 @@
       Questions search the {{ api.selected().length }} ticked
       {{ api.selected().length === 1 ? 'document' : 'documents' }}.
     } @else {
-      Questions search every document. Tick some to narrow the search.
+      Questions search every document. Tick some, or a whole type, to narrow the search.
     }
   </p>
 }
