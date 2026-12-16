@@ -10,6 +10,13 @@ embeddings = OpenAIEmbeddings(model=EMBEDDING_MODEL)
 # names, codes and reference lines that the meaning-based embeddings rank too low.
 sparse_embeddings = FastEmbedSparse(model_name=SPARSE_MODEL)
 
+def source_filter(name):
+    """Matches every chunk of one file."""
+    return models.Filter(
+        must=[models.FieldCondition(key="metadata.source", match=models.MatchValue(value=name))]
+    )
+
+
 # The Qdrant server in Docker. Its dashboard is at http://localhost:6333/dashboard.
 client = QdrantClient(url=QDRANT_URL)
 

@@ -2,7 +2,6 @@ from pathlib import Path
 
 from langchain_community.document_loaders import Docx2txtLoader, PyPDFLoader, TextLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from qdrant_client import models
 
 from rag.classify import classify
 from rag.config import (
@@ -14,7 +13,7 @@ from rag.config import (
     MAX_UPLOAD_MB,
     UPLOAD_DIR,
 )
-from rag.store import client, vector_store
+from rag.store import client, source_filter, vector_store
 
 
 def add_document(name, data):
@@ -70,13 +69,6 @@ def load_pages(path):
     else:
         loader = TextLoader(str(path), encoding="utf-8")
     return loader.load()
-
-
-def source_filter(name):
-    """Matches every chunk of one file."""
-    return models.Filter(
-        must=[models.FieldCondition(key="metadata.source", match=models.MatchValue(value=name))]
-    )
 
 
 def list_documents():

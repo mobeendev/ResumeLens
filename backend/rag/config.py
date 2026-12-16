@@ -53,6 +53,9 @@ TOP_K = 5  # chunks sent to the model with each question
 # locally) reads each one together with the question and keeps the best TOP_K.
 RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 RERANK_CANDIDATES = 20
+# A file of at most WHOLE_FILE_CHUNKS chunks (a résumé, form, invoice: up to ~6,000 characters)
+# is sent whole when any of its chunks is picked, and takes one of the TOP_K places.
+WHOLE_FILE_CHUNKS = 6
 
 SYSTEM_PROMPT = (
     "Answer only from the numbered sources. Cite them like [1]. "
@@ -68,9 +71,11 @@ SYSTEM_PROMPT = (
 HISTORY_TURNS = 3
 HISTORY_ANSWER_CHARS = 1500
 REWRITE_PROMPT = (
-    "Rewrite the user's last question so it makes sense without the conversation above. "
-    "Keep its meaning and language. If it already makes sense alone, repeat it unchanged. "
-    "Reply with the question only."
+    "You rewrite the user's last message into a question for a document search; you never "
+    "answer it. Make it make sense without the conversation: replace words like they, their, "
+    "him, it, that, each and all with the people or things they refer to, by name. Keep what "
+    "it asks for, including a format such as a table, and keep its language. If it already "
+    "makes sense alone, repeat it unchanged. Reply with the question only, on one line."
 )
 
 # Suggested next questions, from one extra model call after each answer.
