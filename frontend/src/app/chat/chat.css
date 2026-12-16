@@ -328,3 +328,55 @@ mark {
     box-shadow: 0 18px 0 var(--paper); /* covers the gap below it, so answers don't show through */
   }
 }
+
+/* Starter questions, while the chat is empty and a job is picked */
+.starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* Under a question asked again about the files the answer before it didn't read */
+.question-scope {
+  align-self: flex-end;
+  margin: -8px 0 14px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+/* "Read 5 of 8 résumés … Not read: …": the answer can't be taken as covering everyone. */
+.coverage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--highlight);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--highlight) 22%, var(--surface));
+  font-size: 14px;
+}
+
+.coverage p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.coverage .secondary {
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.coverage .secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.coverage .secondary:disabled {
+  opacity: 0.5;
+}

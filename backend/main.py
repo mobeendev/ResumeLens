@@ -1,8 +1,11 @@
-from fastapi import FastAPI, HTTPException, UploadFile
+import secrets
+
+from fastapi import Depends, FastAPI, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from rag import chat, documents
+from rag import chat, documents, jobs
+from rag.config import ADMIN_PASSWORD
 
 app = FastAPI()
 
@@ -11,6 +14,7 @@ class AskRequest(BaseModel):
     question: str
     documents: list[str] = []
     history: list[dict[str, str]] = []  # earlier exchanges: {"question": ..., "answer": ...}
+    job: int | None = None  # the job picked on the main page: search only its résumés
 
 
 class TypeRequest(BaseModel):
@@ -19,22 +23,53 @@ class TypeRequest(BaseModel):
     subtype: str | None = None
 
 
+class CategoryRequest(BaseModel):
+    name: str
+
+
+class JobRequest(BaseModel):
+    category_id: int
+    title: str
+    description: str
+
+
+class JobDocumentsRequest(BaseModel):
+    names: list[str]
+
+
+def admin(x_admin_password: str = Header(default="")):
+    """Routes that change documents or jobs need the X-Admin-Password header (the /admin page)."""
+    if not ADMIN_PASSWORD:
+        raise HTTPException(status_code=503, detail="Set ADMIN_PASSWORD in backend/.env, then restart the backend.")
+    # compare_digest: the time taken doesn't reveal how much of a guess was right
+    if not secrets.compare_digest(x_admin_password.encode(), ADMIN_PASSWORD.encode()):
+        raise HTTPException(status_code=401, detail="Wrong admin password.")
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
 
 
-@app.post("/api/upload")
-def upload(file: UploadFile):
+@app.get("/api/admin/check", dependencies=[Depends(admin)])
+def admin_check():
+    return {"ok": True}
+
+
+@app.post("/api/upload", dependencies=[Depends(admin)])
+def upload(file: UploadFile, job: int | None = Form(None)):
     try:
-        return documents.add_document(file.filename, file.file.read())
+        return documents.add_document(file.filename, file.file.read(), job)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
 
 @app.get("/api/documents")
-def list_documents():
-    return documents.list_documents()
+def list_documents(job: int | None = None):
+    try:
+        return documents.list_documents(job)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
 
 
 @app.get("/api/types")
@@ -42,7 +77,7 @@ def list_types():
     return documents.list_types()
 
 
-@app.put("/api/documents/type")
+@app.put("/api/documents/type", dependencies=[Depends(admin)])
 def set_type(request: TypeRequest):
     try:
         documents.set_type(request.name, request.type, request.subtype)
@@ -61,7 +96,7 @@ def document_file(name: str):
         raise HTTPException(status_code=404, detail=str(error))
 
 
-@app.delete("/api/documents")
+@app.delete("/api/documents", dependencies=[Depends(admin)])
 def delete_document(name: str):
     try:
         documents.delete_document(name)
@@ -70,10 +105,87 @@ def delete_document(name: str):
     return {"deleted": True}
 
 
+@app.get("/api/categories")
+def list_categories():
+    return jobs.list_categories()
+
+
+@app.post("/api/categories", dependencies=[Depends(admin)])
+def add_category(request: CategoryRequest):
+    try:
+        return jobs.add_category(request.name)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.put("/api/categories/{category_id}", dependencies=[Depends(admin)])
+def rename_category(category_id: int, request: CategoryRequest):
+    try:
+        jobs.rename_category(category_id, request.name)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return {"changed": True}
+
+
+@app.delete("/api/categories/{category_id}", dependencies=[Depends(admin)])
+def delete_category(category_id: int):
+    try:
+        jobs.delete_category(category_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return {"deleted": True}
+
+
+@app.get("/api/jobs")
+def list_jobs():
+    return jobs.list_jobs()
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job(job_id: int):
+    try:
+        return jobs.get_job(job_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@app.post("/api/jobs", dependencies=[Depends(admin)])
+def add_job(request: JobRequest):
+    try:
+        return jobs.add_job(request.category_id, request.title, request.description)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.put("/api/jobs/{job_id}", dependencies=[Depends(admin)])
+def update_job(job_id: int, request: JobRequest):
+    try:
+        return jobs.update_job(job_id, request.category_id, request.title, request.description)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.delete("/api/jobs/{job_id}", dependencies=[Depends(admin)])
+def delete_job(job_id: int):
+    try:
+        jobs.delete_job(job_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return {"deleted": True}
+
+
+@app.put("/api/jobs/{job_id}/documents", dependencies=[Depends(admin)])
+def set_job_documents(job_id: int, request: JobDocumentsRequest):
+    try:
+        return jobs.set_job_documents(job_id, request.names)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
 @app.post("/api/ask")
 def ask(request: AskRequest):
     try:
-        lines = chat.ask(request.question, request.documents, request.history)
+        lines = chat.ask(request.question, request.documents, request.history, request.job)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
     # One JSON object per line (NDJSON): the sources, then the answer piece by piece.

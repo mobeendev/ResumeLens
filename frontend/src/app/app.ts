@@ -1,17 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 
-import { Api } from './api';
-import { Chat } from './chat/chat';
-import { Preview } from './preview/preview';
-import { Sidebar } from './sidebar/sidebar';
-
+/** Shows the page for the address: the main page (/) or the admin page (/admin). */
 @Component({
-  imports: [Sidebar, Chat, Preview],
+  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.css',
-  templateUrl: './app.html',
-  host: { '[class.previewing]': 'api.preview()' },
+  template: '<router-outlet />',
 })
-export class App {
-  protected api = inject(Api);
-}
+export class App {}

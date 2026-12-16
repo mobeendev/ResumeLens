@@ -2,6 +2,7 @@ import json
 import re
 import time
 import traceback
+from itertools import groupby
 
 from fastembed.rerank.cross_encoder import TextCrossEncoder
 from langchain_core.documents import Document
@@ -9,7 +10,9 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 from qdrant_client import models
 
+from rag import jobs
 from rag.config import (
+    CATALOGUE_DESCRIPTION_CHARS,
     CHAT_MODEL,
     COLLECTION,
     FOLLOWUP_PROMPT,
@@ -34,7 +37,7 @@ llm = ChatOpenAI(model=CHAT_MODEL, stream_usage=True)
 reranker = TextCrossEncoder(RERANK_MODEL)
 
 
-def ask(question, names, history=()):
+def ask(question, names, history=(), job=None):
     """Search now, then return a generator of NDJSON lines, in this order:
     {"sources": [...]}, {"debug": {...}} (what the search and reranker did),
     {"text": "..."} pieces of the answer as the model writes them, {"followups": [...]}
@@ -48,6 +51,21 @@ def ask(question, names, history=()):
     question = question.strip()
     if not question:
         raise ValueError("Please type a question.")
+
+    # With a job (picked on the main page), only its résumés are searched (the ticked ones, if
+    # any of them are ticked), and its description goes to the model with the sources.
+    brief = ""
+    if job is not None:
+        details = jobs.get_job(job)  # ValueError if it doesn't exist
+        linked = details["documents"]
+        if not linked:
+            raise ValueError(f'"{details["title"]}" has no résumés yet. Link some on the admin page.')
+        names = [name for name in names if name in linked] or linked
+        brief = f"Job description: {details['title']}\n{details['description']}\n\n"
+    # Every job in the system, so "which of our jobs suit these candidates?" or "list our jobs"
+    # can be answered in either mode. It sits in the system message, which is the same for
+    # every question, so OpenAI can cache it (cached_input in the stats).
+    job_text = job_list()
 
     timings = {}  # seconds per step, shown in the "Why this answer" panel
     usage = []  # token counts of every model call
@@ -165,10 +183,13 @@ def ask(question, names, history=()):
     numbered = "\n\n".join(
         f"{line}\n" + "\n\n".join(source["passages"]) for line, source in zip(headings, sources)
     )
+    # A rewritten follow-up goes with the question too: "which of them are in Finance?" after a
+    # list of jobs was answered about people, though the rewrite named the jobs.
+    asked = question if search == question else f"{question}\n(In full: {search})"
     messages = [
-        ("system", SYSTEM_PROMPT),
+        ("system", f"{SYSTEM_PROMPT}\n\n{job_text}"),
         *earlier,
-        ("human", f"Sources:\n\n{numbered}\n\nQuestion: {question}"),
+        ("human", f"{brief}Sources:\n\n{numbered}\n\nQuestion: {asked}"),
     ]
 
     def stream():
@@ -196,8 +217,12 @@ def ask(question, names, history=()):
         step = time.perf_counter()
         try:
             reply = llm.invoke([
-                ("system", FOLLOWUP_PROMPT),
-                ("human", f"Sources:\n\n{numbered}\n\nQuestion: {question}\n\nAnswer: {answer}"),
+                # The instruction goes after the job list and is repeated at the end: after a
+                # long job list, or ending on the answer, the model answered again (or listed
+                # job titles) instead of suggesting questions.
+                ("system", f"{job_text}\n\n{FOLLOWUP_PROMPT}"),
+                ("human", f"{brief}Sources:\n\n{numbered}\n\nQuestion: {asked}\n\nAnswer: {answer}\n\n"
+                          "Suggest the follow-up questions."),
             ])
             usage.append(reply.usage_metadata)
             followups = [re.sub(r"^[\s\-*•\d.)]+", "", text).strip() for text in reply.text.splitlines()]
@@ -211,6 +236,32 @@ def ask(question, names, history=()):
         yield line(stats={"seconds": {key: round(value, 2) for key, value in timings.items()}, **cost(usage)})
 
     return stream()
+
+
+def job_list():
+    """The jobs in the system for the model, by category, each description cut to
+    CATALOGUE_DESCRIPTION_CHARS. With no jobs it says so, or the model would answer
+    "the sources don't say" to "do we have jobs for…?"."""
+    rows = jobs.catalogue()
+    if not rows:
+        return "Jobs in the system: none."
+    text = "Jobs in the system, by category (not a numbered source):"
+    for _, category_rows in groupby(rows, key=lambda row: row["category_id"]):
+        category_rows = list(category_rows)
+        text += f"\n\nCategory: {category_rows[0]['category']}"
+        for row in category_rows:
+            if row["id"] is None:
+                text += "\nNo jobs yet."
+                continue
+            # Pasted descriptions often have runs of blank lines: one line break is enough.
+            description = re.sub(r"\n\s*\n", "\n", row["description"])
+            if len(description) > CATALOGUE_DESCRIPTION_CHARS:
+                description = description[:CATALOGUE_DESCRIPTION_CHARS] + " [cut]"
+            text += (
+                f"\n\nJob: {row['title']}\nLinked résumés: {row['documents'] or 'none'}"
+                f"\nDescription: {description}"
+            )
+    return text
 
 
 def cost(usage):

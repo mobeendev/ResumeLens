@@ -3,6 +3,7 @@ from pathlib import Path
 from langchain_community.document_loaders import Docx2txtLoader, PyPDFLoader, TextLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+from rag import jobs
 from rag.classify import classify
 from rag.config import (
     ALLOWED_TYPES,
@@ -16,15 +17,18 @@ from rag.config import (
 from rag.store import client, source_filter, vector_store
 
 
-def add_document(name, data):
+def add_document(name, data, job=None):
+    """Stores, classifies and indexes a file; with a job ID, also links it to that job."""
     name = Path(name).name  # base name only, so a crafted name can't leave uploads/
     extension = Path(name).suffix.lower()
     if extension not in ALLOWED_TYPES:
         raise ValueError(f"Unsupported file type. Allowed: {', '.join(ALLOWED_TYPES)}")
     if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
         raise ValueError(f"File is larger than {MAX_UPLOAD_MB} MB.")
+    if job is not None:
+        jobs.get_job(job)  # ValueError before any work if the job doesn't exist
 
-    delete_document(name)  # clear any older version
+    remove_stored(name)  # clear any older version; its job links stay (the name is the ID)
     Path(UPLOAD_DIR).mkdir(exist_ok=True)
     path = Path(UPLOAD_DIR) / name
     path.write_bytes(data)
@@ -53,9 +57,12 @@ def add_document(name, data):
 
         vector_store.add_documents(chunks)
     except Exception:
-        delete_document(name)  # don't leave a file in uploads/ with no chunks behind it
+        # Don't leave a file in uploads/ with no chunks behind it, or links to a file that's gone.
+        delete_document(name)
         raise
 
+    if job is not None:
+        jobs.link(job, name)
     return {"name": name, "chunks": len(chunks), **kind}
 
 
@@ -71,13 +78,21 @@ def load_pages(path):
     return loader.load()
 
 
-def list_documents():
-    """Each uploaded file with its type, read from one of its chunks (type None if not classified)."""
+def list_documents(job=None):
+    """
+    Each uploaded file with its type, read from one of its chunks (type None if not classified),
+    and the jobs it's linked to. With a job ID, only the files linked to that job.
+    """
     folder = Path(UPLOAD_DIR)
     if not folder.exists():
         return []
+    names = sorted(file.name for file in folder.iterdir() if file.is_file())
+    if job is not None:
+        linked = jobs.get_job(job)["documents"]
+        names = [name for name in names if name in linked]
+    linked_jobs = jobs.jobs_by_document()
     documents = []
-    for name in sorted(file.name for file in folder.iterdir() if file.is_file()):
+    for name in names:
         points, _ = client.scroll(COLLECTION, scroll_filter=source_filter(name), limit=1, with_payload=True)
         metadata = points[0].payload["metadata"] if points else {}
         documents.append({
@@ -86,6 +101,7 @@ def list_documents():
             "subtype": metadata.get("subtype"),
             "details": metadata.get("details", {}),
             "suggested": metadata.get("suggested"),
+            "jobs": linked_jobs.get(name, []),
         })
     return documents
 
@@ -130,6 +146,13 @@ def document_path(name):
 
 
 def delete_document(name):
+    """Deletes the file, its chunks and its links to jobs."""
+    remove_stored(name)
+    jobs.forget_document(name)
+
+
+def remove_stored(name):
+    """Deletes the file and its chunks (not its job links: a re-upload keeps them)."""
     name = Path(name).name
     # File first: if another program has it open (Windows), nothing has changed yet.
     try:

@@ -2,13 +2,15 @@ import { Component, ElementRef, inject, signal, viewChild } from '@angular/core'
 
 import { marked } from 'marked';
 
-import { Api, errorMessage } from '../api';
-import { Debug, Exchange, Source, Stats } from '../models';
+import { Api, errorMessage, person } from '../api';
+import { Debug, DocumentInfo, Exchange, Source, Stats } from '../models';
 import { Why } from '../why/why';
 
 interface Turn {
+  id: number;
   question: string;
   documents: string[]; // what was ticked when it was asked, so Retry asks the same thing
+  job: number | null; // the job picked when it was asked (null: all documents)
   sources?: Source[];
   answer?: string; // grows while the answer streams in
   html?: string; // the answer's Markdown (tables, lists, bold) as HTML
@@ -18,7 +20,17 @@ interface Turn {
   stats?: Stats; // time, tokens and cost
   done?: boolean; // the whole reply arrived: it can be sent as history
   error?: string;
+  files?: DocumentInfo[]; // what the question could read (all documents, a job's résumés or the ticked ones), once the sources arrive
+  others?: number; // asked again about the files an earlier answer didn't read: how many
 }
+
+/** Questions offered while the chat is empty and a job is picked. */
+const STARTERS = [
+  'Who meets all the essential qualifications?',
+  'Compare the candidates in a table: experience, skills and education.',
+  'What is each candidate missing for this job?',
+  'Rank the candidates for this job, with a reason for each.',
+];
 
 @Component({
   imports: [Why],
@@ -33,26 +45,47 @@ export class Chat {
   protected turns = signal<Turn[]>([]);
   protected text = signal('');
   protected thinking = signal(false);
+  protected starters = STARTERS;
+  private turnId = 0;
+
+  constructor() {
+    // The chat starts empty (also when coming back from /admin): drop the marks of older answers.
+    this.api.lastSources.set({});
+  }
 
   send(event: Event) {
     event.preventDefault();
     const question = this.text().trim();
     if (!question || this.thinking()) return; // keep the typed question while an answer streams
     this.text.set('');
-    this.ask(question, this.api.selected());
+    // A question about another job starts a new chat: the earlier answers were about other people.
+    const last = this.turns().at(-1);
+    if (last && last.job !== this.api.job()) this.newChat();
+    this.ask(question, this.api.selected(), this.api.job());
   }
 
   /**
-   * A suggested question searches the same documents as the answer it came from, not what is
-   * ticked now: the suggestion was written from those sources.
+   * A suggested question searches the same documents and job as the answer it came from, not
+   * what is picked now: the suggestion was written from those sources.
    */
   askFollowup(question: string, turn: Turn) {
-    this.ask(question, turn.documents);
+    this.ask(question, turn.documents, turn.job);
   }
 
-  private ask(question: string, documents: string[]) {
+  /** A starter question: asked about what is picked now, like a typed one. */
+  askStarter(question: string) {
+    this.ask(question, this.api.selected(), this.api.job());
+  }
+
+  /** Asks the turn's question again about the files its answer didn't read. */
+  askOthers(turn: Turn) {
+    const names = this.unread(turn).map((file) => file.name);
+    this.ask(turn.question, names, turn.job, names.length);
+  }
+
+  private ask(question: string, documents: string[], job: number | null, others?: number) {
     if (this.thinking()) return;
-    this.turns.update((turns) => [...turns, { question, documents }]);
+    this.turns.update((turns) => [...turns, { id: ++this.turnId, question, documents, job, others }]);
     this.run(this.turns().length - 1);
   }
 
@@ -83,11 +116,12 @@ export class Chat {
 
     let answer = '';
     try {
-      for await (const event of this.api.ask(turn.question, turn.documents, history)) {
+      for await (const event of this.api.ask(turn.question, turn.documents, history, turn.job)) {
         if ('sources' in event) {
           this.update(index, { sources: event.sources });
           this.api.searching.set(null);
           this.api.lastSources.set(sourcesByFile(event.sources));
+          this.loadFiles(turn);
         } else if ('debug' in event) {
           this.update(index, { debug: event.debug });
         } else if ('text' in event) {
@@ -114,10 +148,41 @@ export class Chat {
     }
   }
 
+  /** Fetches the files the turn could read, for people's names and the "not read" note. */
+  private loadFiles(turn: Turn) {
+    this.api.getDocuments(turn.job).subscribe({
+      next: (list) => {
+        const files = turn.documents.length ? list.filter((file) => turn.documents.includes(file.name)) : list;
+        this.turns.update((turns) => turns.map((t) => (t.id === turn.id ? { ...t, files } : t)));
+      },
+      error: () => {}, // only the names and the note need it: the answer stands without them
+    });
+  }
+
+  /**
+   * The files a job's or ticked files' answer didn't read. An answer reads only the most
+   * relevant few (TOP_K in the backend), so with more résumés than that some are left out.
+   * Not for "all documents": there, files unrelated to the question are rightly left out.
+   */
+  protected unread(turn: Turn): DocumentInfo[] {
+    if (!turn.files || !turn.sources?.length || (turn.job === null && !turn.documents.length)) return [];
+    const read = new Set(turn.sources.map((source) => source.name));
+    return turn.files.filter((file) => !read.has(file.name));
+  }
+
+  /** A file as the chat shows it: the person for a résumé, else the file name. */
+  protected label(turn: Turn, name: string) {
+    return person(turn.files?.find((file) => file.name === name))?.name ?? name;
+  }
+
+  protected noun(turn: Turn) {
+    return turn.job === null ? 'documents' : 'résumés';
+  }
+
   /** What the waiting animation says is being searched. */
   protected scope(turn: Turn) {
     const count = turn.documents.length;
-    if (!count) return 'your documents';
+    if (!count) return turn.job === null ? 'your documents' : "this job's résumés";
     return count === 1 ? turn.documents[0] : `${count} ticked documents`;
   }
 

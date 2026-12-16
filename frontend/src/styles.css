@@ -10,6 +10,7 @@
   --accent-soft: #eef3fb;
   --error: #b3261e;
   --error-soft: #fbeae9;
+  --shadow: 0 1px 2px rgb(30 42 58 / 0.06), 0 6px 20px rgb(30 42 58 / 0.1); /* things that float: messages */
   --sweep: cubic-bezier(0.6, 0, 0.3, 1); /* a highlighter stroke: quick start, slow finish */
 
   --ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

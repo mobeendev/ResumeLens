@@ -1,6 +1,11 @@
+import os
+
 from dotenv import load_dotenv
 
-load_dotenv()  # reads OPENAI_API_KEY from backend/.env into the environment
+load_dotenv()  # reads OPENAI_API_KEY and ADMIN_PASSWORD from backend/.env into the environment
+
+# Upload, delete, type changes and jobs (the /admin page) need this password. Empty: they're refused.
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
 # OpenAI models. Check OpenAI's models page for current names.
 CHAT_MODEL = "gpt-5.4-mini"
@@ -20,6 +25,10 @@ QDRANT_URL = "http://127.0.0.1:6333"
 # Storage, relative to backend/
 UPLOAD_DIR = "uploads"
 COLLECTION = "documents"
+DB_PATH = "app.db"  # SQLite: jobs and which résumés are linked to them (rag/jobs.py)
+
+# Jobs (added on /admin): a description longer than this is refused
+MAX_JOB_DESCRIPTION_CHARS = 20000
 
 # Uploads
 ALLOWED_TYPES = [".pdf", ".docx", ".txt", ".md"]
@@ -58,12 +67,22 @@ RERANK_CANDIDATES = 20
 WHOLE_FILE_CHUNKS = 6
 
 SYSTEM_PROMPT = (
-    "Answer only from the numbered sources. Cite them like [1]. "
-    "If the answer isn't in the sources, say so. "
+    "Answer from the numbered sources, and for questions about jobs, from the list of jobs in "
+    "the system at the end of these instructions. Cite each fact from a source by its number, "
+    "like [1]; the job list has no number, so what comes from it gets no citation mark. "
+    "Facts about a person or document come only from the numbered sources: if they aren't there, say so. "
     "Each source starts with the file it comes from: its text is about that file's person or "
     "subject, even where the text doesn't name them. "
+    "When you list jobs, give each one's category and a one-line summary of its description, "
+    "and name only jobs from the list. To say which jobs suit a candidate, compare their "
+    "sources with the jobs' descriptions. If a job description is given with the question, "
+    "judge the candidates against it. "
     "Earlier messages only explain what the question means; take facts from the sources."
 )
+# The jobs in the system go after SYSTEM_PROMPT on every question, each description cut to this
+# many characters (the picked job's full description also goes with the question). The prompt
+# grows with each job added: about 400 tokens per job with a long description.
+CATALOGUE_DESCRIPTION_CHARS = 1500
 
 # Chat history: the last HISTORY_TURNS finished exchanges go with each question, each
 # answer cut to HISTORY_ANSWER_CHARS. A follow-up is first rewritten with REWRITE_PROMPT
@@ -73,13 +92,15 @@ HISTORY_ANSWER_CHARS = 1500
 REWRITE_PROMPT = (
     "You rewrite the user's last message into a question for a document search; you never "
     "answer it. Make it make sense without the conversation: replace words like they, their, "
-    "him, it, that, each and all with the people or things they refer to, by name. Keep what "
-    "it asks for, including a format such as a table, and keep its language. If it already "
-    "makes sense alone, repeat it unchanged. Reply with the question only, on one line."
+    "him, it, that, each and all with the people or things they refer to, by name. A short "
+    "follow-up like \"what about X?\" asks the previous question again about X: write that "
+    "question out. Keep what it asks for, including a format such as a table, and keep its "
+    "language. If it already makes sense alone, repeat it unchanged. Reply with the question "
+    "only, on one line."
 )
 
 # Suggested next questions, from one extra model call after each answer.
 FOLLOWUP_PROMPT = (
     "Suggest up to 3 short follow-up questions the user could ask next, each one answerable "
-    "from the numbered sources. One question per line, no numbering, nothing else."
+    "from the numbered sources or the list of jobs. One question per line, no numbering, nothing else."
 )

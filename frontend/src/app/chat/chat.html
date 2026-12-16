@@ -2,6 +2,9 @@
   @for (turn of turns(); track $index; let i = $index, last = $last) {
     <section class="turn">
       <p class="question">{{ turn.question }}</p>
+      @if (turn.others) {
+        <p class="question-scope">About the {{ turn.others }} {{ noun(turn) }} the answer above didn't read</p>
+      }
 
       @if (turn.error) {
         <div class="failed" role="alert">
@@ -18,12 +21,12 @@
                   <button
                     type="button"
                     class="chip"
-                    [title]="source.snippet"
+                    [title]="source.name + '\n\n' + source.snippet"
                     [attr.aria-pressed]="api.preview() === source"
                     (click)="api.preview.set(source)"
                   >
                     <mark class="chip-number">{{ source.number }}</mark>
-                    <span class="chip-name">{{ source.name }}</span>
+                    <span class="chip-name">{{ label(turn, source.name) }}</span>
                     @if (source.page) {
                       <span class="chip-page">page {{ source.page }}</span>
                     }
@@ -31,6 +34,23 @@
                 </li>
               }
             </ul>
+          }
+          @if (turn.written && unread(turn).length) {
+            @let left = unread(turn);
+            <div class="coverage" role="note">
+              <p>
+                Read {{ turn.files!.length - left.length }} of {{ turn.files!.length }} {{ noun(turn) }}: an answer reads
+                only the most relevant few. Not read:
+                @for (file of left; track file.name; let last = $last) {
+                  <span [title]="file.name">{{ label(turn, file.name) }}</span>{{ last ? '.' : ', ' }}
+                }
+              </p>
+              @if (last) {
+                <button type="button" class="secondary" (click)="askOthers(turn)" [disabled]="thinking()">
+                  Ask about {{ left.length === 1 ? 'that one' : 'the other ' + left.length }}
+                </button>
+              }
+            </div>
           }
           @if (turn.written && turn.debug) {
             <app-why [debug]="turn.debug" [stats]="turn.stats" />
@@ -54,11 +74,24 @@
     </section>
   } @empty {
     <div class="empty">
-      <p class="empty-title">Ask your documents</p>
-      <p class="empty-text">
-        Add a file on the left, then ask about it. Every answer points to the pages it came from, marked like
-        <mark>[1]</mark>.
-      </p>
+      @if (api.job() === null) {
+        <p class="empty-title">Ask your documents</p>
+        <p class="empty-text">
+          Pick a job on the left to ask about its candidates, for example who meets the essential qualifications.
+          Every answer points to the pages it came from, marked like <mark>[1]</mark>.
+        </p>
+      } @else {
+        <p class="empty-title">Ask about this job's candidates</p>
+        <p class="empty-text">
+          Answers weigh the résumés against the job description and point to the pages they came from, marked like
+          <mark>[1]</mark>. Start with one of these, or type your own:
+        </p>
+        <div class="starters" aria-label="Suggested questions">
+          @for (starter of starters; track starter) {
+            <button type="button" class="followup" (click)="askStarter(starter)">{{ starter }}</button>
+          }
+        </div>
+      }
     </div>
   }
 </div>

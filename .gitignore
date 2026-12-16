@@ -8,6 +8,7 @@ __pycache__/
 
 # App data
 backend/uploads/
+backend/app.db
 backend/qdrant_data/
 
 # Angular / Node

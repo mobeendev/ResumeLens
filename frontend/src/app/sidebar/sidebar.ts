@@ -1,14 +1,8 @@
-import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { Api, errorMessage } from '../api';
-import { DocumentInfo, DocumentTypes } from '../models';
-
-/** A choice in the change-type list. */
-interface Choice {
-  type: string;
-  subtype: string | null;
-  text: string; // "Bank invoice › Car"
-}
+import { Api, detailsTitle, documentSummary, errorMessage, person } from '../api';
+import { DocumentInfo, DocumentTypes, Job, JobDetail } from '../models';
 
 /** A row of the list: the file, and its place in the whole list (staggers the search sweep). */
 interface Row {
@@ -23,7 +17,12 @@ interface Group {
   subgroups: { subtype: string | null; names: string[]; rows: Row[] }[];
 }
 
+/**
+ * The main page's left column: pick a job, read its description, tick résumés to narrow the
+ * search. Uploading, deleting and changing types are on the admin page.
+ */
 @Component({
+  imports: [RouterLink],
   selector: 'app-sidebar',
   styleUrl: './sidebar.css',
   templateUrl: './sidebar.html',
@@ -33,22 +32,18 @@ export class Sidebar {
 
   protected documents = signal<DocumentInfo[]>([]);
   protected types = signal<DocumentTypes>({});
-  protected indexing = signal(''); // name of the file being uploaded, '' when idle
+  protected jobs = signal<Job[]>([]);
+  protected job = signal<JobDetail | null>(null); // the picked job, with its description
   protected error = signal('');
-  protected dragging = signal(false);
-  protected editing = signal(''); // the file whose type is being changed, '' when none
-  protected picked = signal(-1); // the choice picked in the open change-type list (-1: none)
 
-  private picker = viewChild<ElementRef<HTMLSelectElement>>('picker');
-
-  /** Every type and subtype, for the change-type list. */
-  protected choices = computed<Choice[]>(() =>
-    Object.entries(this.types()).flatMap(([type, subtypes]): Choice[] =>
-      subtypes.length
-        ? subtypes.map((subtype) => ({ type, subtype, text: `${type} › ${subtype}` }))
-        : [{ type, subtype: null, text: type }],
-    ),
-  );
+  /** The jobs under their category names, for the picker's groups. */
+  protected categories = computed(() => {
+    const byCategory = new Map<string, Job[]>();
+    for (const job of this.jobs()) {
+      byCategory.set(job.category, [...(byCategory.get(job.category) ?? []), job]);
+    }
+    return [...byCategory].map(([name, jobs]) => ({ name, jobs }));
+  });
 
   /**
    * The files grouped by type, in the backend's order, then by subtype. Files with no type,
@@ -74,69 +69,49 @@ export class Sidebar {
   });
 
   constructor() {
-    this.load();
     this.api.getTypes().subscribe({
       next: (types) => this.types.set(types),
       error: (error) => this.error.set(errorMessage(error)),
     });
-    effect(() => this.picker()?.nativeElement.focus()); // the change-type list, when it opens
-  }
-
-  load() {
-    this.api.getDocuments().subscribe({
-      next: (documents) => this.documents.set(documents),
-      error: (error) => this.error.set(errorMessage(error)),
-    });
-  }
-
-  /** What the model copied from the file, for the line under its name. */
-  summary(document: DocumentInfo) {
-    const parts = Object.values(document.details);
-    if (document.suggested) parts.unshift(`looks like: ${document.suggested}`);
-    return parts.join(', ');
-  }
-
-  /** The same, with each detail's name, for the tooltip. */
-  detailsTitle(document: DocumentInfo) {
-    return Object.entries(document.details)
-      .map(([name, value]) => `${name}: ${value}`)
-      .join('\n');
-  }
-
-  isChoice(choice: Choice, document: DocumentInfo) {
-    return choice.type === document.type && choice.subtype === (document.subtype ?? null);
-  }
-
-  toggleEditing(document: DocumentInfo) {
-    if (this.editing() === document.name) {
-      this.editing.set('');
-      return;
-    }
-    this.editing.set(document.name);
-    this.picked.set(this.choices().findIndex((choice) => this.isChoice(choice, document)));
-  }
-
-  /** Save is off until a different type is picked. */
-  canSave(document: DocumentInfo) {
-    const choice = this.choices()[this.picked()];
-    return !!choice && !this.isChoice(choice, document);
-  }
-
-  /**
-   * Saves the picked type. Only the Save button calls this: on Windows an arrow key on a closed
-   * list changes its value and fires (change), which would save the next type at once.
-   */
-  saveType(name: string) {
-    const choice = this.choices()[this.picked()];
-    this.error.set('');
-    this.api.setType(name, choice.type, choice.subtype).subscribe({
-      next: () => {
-        this.editing.set('');
+    this.api.getJobs().subscribe({
+      next: (jobs) => {
+        this.jobs.set(jobs);
+        // The job picked before leaving the page, unless it has since been deleted
+        if (!jobs.some((job) => job.id === this.api.job())) this.api.job.set(null);
         this.load();
       },
       error: (error) => this.error.set(errorMessage(error)),
     });
   }
+
+  /** Lists the picked job's résumés (every document when no job is picked) and its description. */
+  load() {
+    const id = this.api.job();
+    this.job.set(null);
+    this.api.getDocuments(id).subscribe({
+      next: (documents) => this.documents.set(documents),
+      error: (error) => this.error.set(errorMessage(error)),
+    });
+    if (id !== null) {
+      this.api.getJob(id).subscribe({
+        next: (job) => this.job.set(job),
+        error: (error) => this.error.set(errorMessage(error)),
+      });
+    }
+  }
+
+  /** The picker's (change). It only changes what is shown and searched, so arrow keys may fire it. */
+  pickJob(value: string) {
+    this.api.job.set(value ? Number(value) : null);
+    this.api.selected.set([]); // ticks were for the other job's files
+    this.error.set('');
+    this.load();
+  }
+
+  /** What the model copied from the file, for the line under its name. */
+  protected summary = documentSummary;
+  protected detailsTitle = detailsTitle;
+  protected person = person;
 
   /** A group's checkbox: ticked when all its files are, half-ticked when some are. */
   allTicked(names: string[]) {
@@ -153,36 +128,6 @@ export class Sidebar {
     this.api.selected.update((selected) =>
       untick ? selected.filter((n) => !names.includes(n)) : [...new Set([...selected, ...names])],
     );
-  }
-
-  onPick(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = ''; // so picking the same file again still triggers a change
-    if (file) this.upload(file);
-  }
-
-  onDrop(event: DragEvent) {
-    event.preventDefault();
-    this.dragging.set(false);
-    const file = event.dataTransfer?.files[0];
-    if (file && !this.indexing()) this.upload(file);
-  }
-
-  upload(file: File) {
-    this.error.set('');
-    this.indexing.set(file.name);
-    this.api.upload(file).subscribe({
-      next: () => {
-        this.indexing.set('');
-        this.load();
-      },
-      error: (error) => {
-        this.indexing.set('');
-        this.error.set(errorMessage(error));
-        this.load();
-      },
-    });
   }
 
   /** True while a question is searching this file (all files when none are ticked). */
@@ -209,17 +154,5 @@ export class Sidebar {
     this.api.selected.update((names) =>
       names.includes(name) ? names.filter((n) => n !== name) : [...names, name],
     );
-  }
-
-  remove(name: string) {
-    this.error.set('');
-    this.api.deleteDocument(name).subscribe({
-      next: () => {
-        this.api.selected.update((names) => names.filter((n) => n !== name));
-        if (this.api.preview()?.name === name) this.api.preview.set(null); // its file is gone
-        this.load();
-      },
-      error: (error) => this.error.set(errorMessage(error)),
-    });
   }
 }

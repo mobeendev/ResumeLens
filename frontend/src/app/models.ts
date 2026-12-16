@@ -5,10 +5,38 @@ export interface DocumentInfo {
   subtype: string | null;
   details: Record<string, string>; // e.g. { item: 'Toyota Corolla', bank: '…' }
   suggested: string | null; // for type Other: what the model would call it
+  jobs: { id: number; title: string }[]; // the jobs it's linked to
 }
 
 /** Each document type and its subtypes, in the order the backend lists them. */
 export type DocumentTypes = Record<string, string[]>;
+
+/** A group of jobs, e.g. IT or Finance (made on /admin). */
+export interface Category {
+  id: number;
+  name: string;
+  jobs: number; // how many jobs it has
+}
+
+/** A job as listed: its category and how many résumés are linked to it. */
+export interface Job {
+  id: number;
+  title: string;
+  category_id: number;
+  category: string;
+  documents: number;
+}
+
+/** One job in full: its description and the names of its linked résumés. */
+export interface JobDetail {
+  id: number;
+  title: string;
+  description: string;
+  category_id: number;
+  category: string;
+  created_at: string;
+  documents: string[];
+}
 
 export interface Source {
   number: number;
