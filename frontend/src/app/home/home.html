@@ -1,5 +1,18 @@
-<app-sidebar />
-<app-chat />
+<header>
+  <div class="brand"><img src="/resumelens.svg" width="35" height="35" alt=""><span>Resume<b>Lens</b></span></div>
+  <span class="workspace">Recruiter workspace</span>
+  <nav aria-label="Workspace">
+    @if (chat.hasTurns()) {
+      <button type="button" (click)="chat.newChat()" [disabled]="chat.busy()">
+        <match-icon name="edit" [size]="16" /> New chat
+      </button>
+    }
+    <a routerLink="/admin">Admin <match-icon name="external" [size]="16" /></a>
+  </nav>
+</header>
+<app-sidebar #rail [busy]="chat.busy()" (ask)="chat.askStarter($event)" (jobChanged)="chat.newChat()" />
+<app-chat #chat [scopeTitle]="rail.scopeTitle()" [files]="rail.documents()"
+  [loading]="rail.loading()" [skillQuestion]="rail.skillQuestion()" />
 @if (api.preview()) {
   <app-preview />
 }

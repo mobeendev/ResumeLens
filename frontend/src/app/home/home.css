@@ -1,40 +1,68 @@
 :host {
-  --accent: #066860;
-  --accent-soft: #e2f5ef;
-  --ink: #142e34;
-  --ink-soft: #50656b;
-  --rule: #d7e3e2;
-  --paper: #f3f8f7;
-  --rail: clamp(260px, 24vw, 290px);
-  accent-color: var(--accent);
+  --ink: #162b4b;
+  --ink-soft: #4b607c;
+  --accent: #2563eb;
+  --action: #1d50bd;
+  --accent-soft: #e7efff;
+  --paper: #f5f9ff;
+  --surface: #fff;
+  --rule: #d9e5f5;
+  --highlight: #bfddff;
+  --shadow: 0 3px 12px #224e990e;
+  --rail: clamp(232px, 19vw, 276px);
+  --inspector: clamp(274px, 22vw, 346px);
+  color-scheme: only light;
   color: var(--ink);
-  background: var(--paper);
+  accent-color: var(--accent);
+  background: var(--surface);
   display: grid;
-  grid-template-columns: var(--rail) minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
 }
-
-/* Keep enough space for the answer when reading a source beside it. */
+header, nav, .brand, a, button { display: flex; align-items: center; }
+header {
+  grid-column: 1 / -1;
+  gap: 22px;
+  padding: 13px 24px;
+  border-bottom: 1px solid var(--rule);
+}
+.brand { gap: 10px; font-size: 22px; letter-spacing: -.85px; font-weight: 730; }
+.brand b { color: var(--accent); }
+.workspace { border-left: 1px solid var(--rule); padding-left: 22px; color: var(--ink-soft); }
+nav { margin-left: auto; gap: 12px; }
+a, button {
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--rule);
+  color: var(--action);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+a { border-color: transparent; color: var(--ink-soft); }
+button:disabled { opacity: .55; }
+a:hover, button:enabled:hover { background: var(--accent-soft); color: var(--action); }
 @media (min-width: 1161px) {
-  :host(.previewing) {
-    grid-template-columns: var(--rail) minmax(0, 1fr) 38%;
-  }
+  :host(.previewing) { grid-template-columns: var(--rail) minmax(0, 1fr) 38%; }
 }
-
-@media (max-width: 720px) {
-  :host {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    height: auto;
-    min-height: 100dvh;
-  }
-}
-
-/* Keep the covered controls out of the keyboard tab order. */
 @media (max-width: 1160px) {
-  :host(.previewing) app-chat,
-  :host(.previewing) app-sidebar {
-    visibility: hidden;
-  }
+  :host(.previewing) :is(header, app-chat, app-sidebar) { visibility: hidden; }
+}
+@media (max-width: 760px) {
+  :host { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  header { padding: 9px 12px; gap: 6px; }
+  .brand { font-size: 19px; gap: 6px; }
+  .brand img { width: 30px; height: 30px; }
+  .workspace { display: none; }
+  nav { gap: 2px; }
+  a, button { padding: 9px 7px; font-size: 12px; }
+}
+@media (max-width: 380px) {
+  nav match-icon { display: none; }
 }

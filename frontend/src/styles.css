@@ -100,6 +100,15 @@ button:disabled {
 }
 
 /* Citations are inked in once, when the answer arrives. */
+.answer-text a[href^="#citation-"] {
+  color: var(--action);
+  text-decoration: none;
+}
+
+.answer-text a[href^="#citation-"]:hover {
+  text-decoration: underline;
+}
+
 .answer-text mark {
   padding: 0 3px;
   border-radius: 2px;

@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Service, signal } from '@angular/core';
 
+import type { MatchResult } from './comparison/comparison';
 import { AskEvent, Category, DocumentInfo, DocumentTypes, Exchange, Job, JobDetail, Source } from './models';
 
 @Service()
@@ -62,6 +63,10 @@ export class Api {
 
   // Changes: the admin page, with the admin password (a wrong one gets 401)
 
+  matchJob(id: number, weights: Record<'skills' | 'experience' | 'education', number>) {
+    return this.http.post<MatchResult>(`/api/admin/jobs/${id}/match`, { weights }, this.admin());
+  }
+
   checkAdmin(password: string) {
     return this.http.get('/api/admin/check', this.admin(password));
   }
@@ -116,10 +121,11 @@ export class Api {
    * Uses fetch, not HttpClient, to read the reply while it arrives. A failed request throws
    * an object shaped like HttpErrorResponse ({ status, error }), so errorMessage() handles both.
    */
-  async *ask(question: string, documents: string[], history: Exchange[], job: number | null): AsyncGenerator<AskEvent> {
+  async *ask(question: string, documents: string[], history: Exchange[], job: number | null, signal?: AbortSignal): AsyncGenerator<AskEvent> {
     let response: Response;
     try {
       response = await fetch('/api/ask', {
+        signal,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question, documents, history, job }),
@@ -182,4 +188,9 @@ export function person(document: DocumentInfo | undefined): { name: string; role
   if (!name) return null;
   const shown = name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (c) => c.toUpperCase()) : name;
   return { name: shown, role: document!.details['current job']?.trim() ?? '' };
+}
+
+
+export function fileUrl(name: string) {
+  return '/api/documents/file?name=' + encodeURIComponent(name);
 }

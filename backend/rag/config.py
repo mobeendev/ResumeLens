@@ -77,6 +77,10 @@ SYSTEM_PROMPT = (
     "and name only jobs from the list. To say which jobs suit a candidate, compare their "
     "sources with the jobs' descriptions. If a job description is given with the question, "
     "judge the candidates against it. "
+    "For résumé questions, check all pages for each person together. List every person meeting "
+    "the requested criteria, even if the question uses the singular. Cite each person’s own sources. "
+    "Web API and REST APIs both count as APIs. A general API mention does not establish REST. "
+    "Do not confuse GitHub or GitFlow with Git. Separate mentions from proof of proficiency. "
     "Earlier messages only explain what the question means; take facts from the sources."
 )
 # The jobs in the system go after SYSTEM_PROMPT on every question, each description cut to this

@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 from qdrant_client import models
 
-from rag import jobs
+from rag import jobs, skill_query
 from rag.config import (
     CATALOGUE_DESCRIPTION_CHARS,
     CHAT_MODEL,
@@ -60,8 +60,25 @@ def ask(question, names, history=(), job=None):
         linked = details["documents"]
         if not linked:
             raise ValueError(f'"{details["title"]}" has no résumés yet. Link some on the admin page.')
-        names = [name for name in names if name in linked] or linked
+        names = [name for name in names if name in linked] if names else linked
+        if not names:
+            raise ValueError("The selected files are not linked to this job.")
         brief = f"Job description: {details['title']}\n{details['description']}\n\n"
+    # An explicit tool checklist can be answered locally even for more than TOP_K files.
+    # Do this before rewriting so the question keeps its exact terms.
+    comparison = {}
+    checklist = skill_query.lookup(question, names, job, comparison=comparison)
+    if checklist is not None:
+        sources, checked, answer = checklist
+        debug = {"question": question, "searched": None, "candidates": [], "checked": checked}
+        if checked:
+            debug["comparison"] = comparison
+        return iter([
+            line(sources=sources), line(debug=debug), line(text=answer),
+            line(followups=["Which projects demonstrate these skills?", "Compare the supporting evidence by candidate."]),
+            line(stats={"seconds": {"total": round(time.perf_counter() - started, 2)}, **cost([])}),
+        ])
+
     # Every job in the system, so "which of our jobs suit these candidates?" or "list our jobs"
     # can be answered in either mode. It sits in the system message, which is the same for
     # every question, so OpenAI can cache it (cached_input in the stats).

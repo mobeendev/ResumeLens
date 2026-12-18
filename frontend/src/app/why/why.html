@@ -1,71 +1,81 @@
 <details>
   <summary>
     Why this answer
-    @if (stats(); as stats) {
+    @if (debug().checked) {
+      <span class="summary-stats">Checked locally</span>
+    } @else if (stats(); as stats) {
       <span class="summary-stats">{{ stats.seconds.total }} s, about {{ dollars(stats.cost) }}</span>
     }
   </summary>
 
-  @if (debug().searched; as searched) {
-    <p class="searched">Search query for this follow-up <q>{{ searched }}</q></p>
-  }
+  @if (debug().checked; as files) {
+    <p class="note">Checked every page of {{ files.length }} {{ files.length === 1 ? 'résumé' : 'résumés' }} locally.
+      Mentions can come from different pages of the same résumé. No model call was needed.</p>
+    <ul>
+      @for (name of files; track name) { <li>{{ name }}</li> }
+    </ul>
+  } @else {
+    @if (debug().searched; as searched) {
+      <p class="searched">Search query for this follow-up <q>{{ searched }}</q></p>
+    }
 
-  <p class="note">
-    The model received {{ kept() }} of {{ debug().candidates.length }} passages. Higher scores indicate a closer match.
-    Passages from the same page share a citation.
-  </p>
+    <p class="note">
+      The model received {{ kept() }} of {{ debug().candidates.length }} passages. Higher scores indicate a closer match.
+      Passages from the same page share a citation.
+    </p>
 
-  <div class="results" tabindex="0" role="region" aria-label="Retrieval scores and source excerpts">
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">Reranker</th>
-        <th scope="col">Search rank</th>
-        <th scope="col">Chunk</th>
-        <th scope="col">Sent as</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (candidate of debug().candidates; track $index) {
-        <tr [class.kept]="candidate.source !== null">
-          <td class="number">{{ candidate.rerank_score }}</td>
-          <td class="number">{{ candidate.rank }}</td>
-          <td>
-            <span class="name">{{ candidate.name }}@if (candidate.page) {, page {{ candidate.page }}}</span>
-            <span class="snippet">{{ candidate.snippet }}</span>
-          </td>
-          <td>
-            @if (candidate.source !== null) {
-              <mark>[{{ candidate.source }}]</mark>
-            } @else {
-              <span class="left-out">left out</span>
-            }
-          </td>
+    <div class="results" tabindex="0" role="region" aria-label="Retrieval scores and source excerpts">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Reranker</th>
+          <th scope="col">Search rank</th>
+          <th scope="col">Chunk</th>
+          <th scope="col">Sent as</th>
         </tr>
-      }
-    </tbody>
-  </table>
-  </div>
-
-  @if (stats(); as stats) {
-    <div class="stats">
-      <dl>
-        @for (step of steps(); track step.label) {
-          <div>
-            <dt>{{ step.label }}</dt>
-            <dd>{{ step.seconds }} s</dd>
-          </div>
+      </thead>
+      <tbody>
+        @for (candidate of debug().candidates; track $index) {
+          <tr [class.kept]="candidate.source !== null">
+            <td class="number">{{ candidate.rerank_score }}</td>
+            <td class="number">{{ candidate.rank }}</td>
+            <td>
+              <span class="name">{{ candidate.name }}@if (candidate.page) {, page {{ candidate.page }}}</span>
+              <span class="snippet">{{ candidate.snippet }}</span>
+            </td>
+            <td>
+              @if (candidate.source !== null) {
+                <mark>[{{ candidate.source }}]</mark>
+              } @else {
+                <span class="left-out">left out</span>
+              }
+            </td>
+          </tr>
         }
-        <div class="total">
-          <dt>Total</dt>
-          <dd>{{ stats.seconds.total }} s</dd>
-        </div>
-      </dl>
-      <p class="note">
-        {{ stats.tokens.input + stats.tokens.cached_input }} tokens in ({{ stats.tokens.cached_input }} cached),
-        {{ stats.tokens.output }} out, about {{ dollars(stats.cost) }} for the chat model's calls. The question's
-        embedding costs a tiny fraction more.
-      </p>
+      </tbody>
+    </table>
     </div>
+
+    @if (stats(); as stats) {
+      <div class="stats">
+        <dl>
+          @for (step of steps(); track step.label) {
+            <div>
+              <dt>{{ step.label }}</dt>
+              <dd>{{ step.seconds }} s</dd>
+            </div>
+          }
+          <div class="total">
+            <dt>Total</dt>
+            <dd>{{ stats.seconds.total }} s</dd>
+          </div>
+        </dl>
+        <p class="note">
+          {{ stats.tokens.input + stats.tokens.cached_input }} tokens in ({{ stats.tokens.cached_input }} cached),
+          {{ stats.tokens.output }} out, about {{ dollars(stats.cost) }} for the chat model's calls. The question's
+          embedding costs a tiny fraction more.
+        </p>
+      </div>
+    }
   }
 </details>

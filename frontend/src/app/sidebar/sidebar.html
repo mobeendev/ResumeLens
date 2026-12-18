@@ -1,132 +1,147 @@
-<header>
-  <h1>
-    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-      <rect width="34" height="34" rx="10" fill="currentColor"/>
-      <path d="M9 9h16v13H15l-5 4V9m4 5h7m-7 4h4" stroke="white" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
-    </svg>
-    Document Q&amp;A
-  </h1>
-  <a class="admin-link" routerLink="/admin">Admin <span aria-hidden="true">↗</span></a>
-</header>
-
-<label class="job-picker">
-  <span class="label">Filter by job</span>
-  <select (change)="pickJob($any($event.target).value)">
-    <option value="" [selected]="api.job() === null">All documents</option>
-    @for (category of categories(); track category.name) {
-      <optgroup [label]="category.name">
-        @for (job of category.jobs; track job.id) {
-          <option [value]="job.id" [selected]="job.id === api.job()">{{ job.title }}</option>
-        }
-      </optgroup>
-    }
-  </select>
-</label>
-
-@if (job(); as job) {
-  <details class="description">
-    <summary>Job description</summary>
-    <p class="category">{{ job.category }}</p>
-    <p class="text">{{ job.description }}</p>
-  </details>
-}
-
-@if (error()) {
-  <p class="error" role="alert">{{ error() }}</p>
-}
-
-<button class="disclosure" type="button" aria-controls="library" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
-  {{ expanded() ? 'Hide' : 'Show' }} documents ({{ documents().length }})
-  <span>{{ api.selected().length ? api.selected().length + ' selected' : 'Search all' }}</span>
-</button>
-<div id="library" [class.expanded]="expanded()">
-  <h2>{{ api.job() === null ? 'Documents' : 'Job résumés' }} <span class="count">{{ documents().length }}</span></h2>
-  @if (documents().length) {
-    <input type="search" aria-label="Filter files by name, role or type" placeholder="Find a file, person or role"
-      [value]="filter()" (input)="filter.set($any($event.target).value)" />
-    <div class="scope">
-      @if (api.selected().length) {
-        <span>{{ api.selected().length }} selected</span>
-        <button type="button" (click)="api.selected.set([])">Clear selection</button>
-      } @else {
-        Search all files or select specific ones.
-      }
-    </div>
-  }
-  @for (group of groups(); track group.label) {
-    <section class="group">
-      <label class="group-head">
-        <input
-          type="checkbox"
-          [checked]="allTicked(group.names)"
-          [indeterminate]="someTicked(group.names)"
-          (change)="tickAll(group.names)"
-        />
-        <span class="group-name">{{ group.label }}</span>
-        <span class="count" [attr.aria-label]="group.names.length + ' files'">{{ group.names.length }}</span>
-      </label>
-      @for (sub of group.subgroups; track sub.subtype) {
-        <div [class.subgroup]="sub.subtype">
-          @if (sub.subtype) {
-            <label class="group-head">
-              <input
-                type="checkbox"
-                [checked]="allTicked(sub.names)"
-                [indeterminate]="someTicked(sub.names)"
-                (change)="tickAll(sub.names)"
-              />
-              <span class="group-name">{{ sub.subtype }}</span>
-              <span class="count" [attr.aria-label]="sub.names.length + ' files'">{{ sub.names.length }}</span>
-            </label>
-          }
-          <ul class="documents">
-            @for (item of sub.rows; track item.document.name) {
-              @let name = item.document.name;
-              <li
-                [class.searching]="isSearched(name)"
-                [class.skipped]="isSkipped(name)"
-                [class.source]="sourceNumbers(name).length"
-                [style.--row]="item.row"
-              >
-                <label class="document">
-                  <input type="checkbox" [checked]="isSelected(name)" (change)="toggle(name)" />
-                  <span class="text">
-                    @if (person(item.document); as who) {
-                      <!-- A résumé: the person first, their role and the file name under it. -->
-                      <span class="name" [title]="who.name">{{ who.name }}</span>
-                      @if (who.role) {
-                        <span class="role" [title]="who.role">{{ who.role }}</span>
-                      }
-                      <span class="details file-name" [title]="name">{{ name }}</span>
-                    } @else {
-                      <span class="name" [title]="name">{{ name }}</span>
-                      @if (summary(item.document)) {
-                        <span class="details" [title]="detailsTitle(item.document)">{{ summary(item.document) }}</span>
-                      }
-                    }
-                  </span>
-                </label>
-                @if (sourceNumbers(name).length) {
-                  <span class="marks" [title]="'Sources ' + sourceNumbers(name).join(', ') + ' in the last answer'">
-                    @for (number of sourceNumbers(name); track number) {
-                      <mark>{{ number }}</mark>
-                    }
-                  </span>
-                }
-              </li>
+<div class="opening">
+  <label class="picker">
+    <span class="caption">Job opening</span>
+    <span class="control">
+      <select #picker [disabled]="busy() || !jobs().length" [title]="scopeTitle()" (change)="pickJob(picker.value)">
+        <option value="" [selected]="api.job() === null">All documents</option>
+        @for (category of categories(); track category.name) {
+          <optgroup [label]="category.name">
+            @for (opening of category.jobs; track opening.id) {
+              <option [value]="opening.id" [selected]="opening.id === api.job()">{{ opening.title }}</option>
             }
-          </ul>
-        </div>
-      }
-    </section>
-  } @empty {
-    @if (filter()) {
-      <p class="empty">No matching files.</p>
-    } @else {
-      <p class="empty">
-        {{ api.job() === null ? 'No documents yet.' : 'No résumés are linked to this job yet.' }}
-        <a routerLink="/admin">Add them on the admin page.</a>
-      </p>
-    }
+          </optgroup>
+        }
+      </select>
+      <match-icon name="down" [size]="15" />
+    </span>
+  </label>
+  @if (job(); as opening) {
+    <details>
+      <summary>Job description</summary>
+      <p>{{ opening.category }}</p>
+      <p class="description">{{ opening.description }}</p>
+    </details>
   }
 </div>
+
+@if (error()) {
+  <p role="alert">{{ error() }} <button type="button" (click)="reload()">Try again</button></p>
+} @else if (loading()) {
+  <p role="status">Loading {{ api.job() === null ? 'documents' : 'résumés' }}…</p>
+} @else {
+  @let count = documents().length;
+  @let selected = api.selected().length;
+  @let scope = selected ? selected + ' of ' + count : (count ? 'All ' + count : '0');
+  <button class="disclosure" type="button" aria-controls="library" [attr.aria-expanded]="expanded()"
+          (click)="expanded.set(!expanded())">
+    {{ heading() }}
+    <span>{{ scope }}</span>
+    <match-icon name="down" [size]="16" />
+  </button>
+  <div id="library" [class.expanded]="expanded()">
+    <section class="collection">
+      <h2 class="caption">{{ heading() }} <span aria-live="polite">{{ scope }}</span></h2>
+      @if (count) {
+        <div class="control search">
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" />
+          </svg>
+          <input #search type="search" placeholder="Find a file, person or role"
+            aria-label="Filter files by name, role or type" [value]="filter()" (input)="filter.set(search.value)" />
+        </div>
+        <div class="hint">
+          @if (selected) {
+            <span>{{ selected }} selected</span>
+            <button type="button" [disabled]="busy()" (click)="api.selected.set([])">Clear selection</button>
+          } @else if (filter().trim()) {
+            Filtering only changes this list. Check files to narrow your search.
+          } @else {
+            {{ heading() === 'Candidates' ? 'Check names to narrow your search.' : 'Check files to narrow your search.' }}
+          }
+        </div>
+      }
+      <div class="results">
+        @for (group of groups(); track group.label) {
+          <label class="group">
+            {{ groups().length === 1 ? (filter().trim() ? 'Select all shown' : 'Select all') : group.label }}
+            <input type="checkbox" [checked]="allTicked(group.names)" [indeterminate]="someTicked(group.names)"
+              [disabled]="busy()" (change)="tickAll(group.names)" />
+          </label>
+          @for (sub of group.subgroups; track sub.subtype) {
+            @if (sub.subtype && group.subgroups.length > 1) {
+              <label class="group subgroup">
+                {{ sub.subtype }}
+                <input type="checkbox" [checked]="allTicked(sub.names)" [indeterminate]="someTicked(sub.names)"
+                  [disabled]="busy()" (change)="tickAll(sub.names)" />
+              </label>
+            }
+            <ul>
+              @for (item of sub.rows; track item.document.name) {
+                @let doc = item.document;
+                @let who = person(doc);
+                @let label = who?.name || doc.name;
+                @let marks = sourceNumbers(doc.name);
+                <li [class.searching]="isSearched(doc.name)" [class.skipped]="isSkipped(doc.name)"
+                    [class.source]="marks.length" [style.--row]="item.row">
+                  <label class="entry" [title]="doc.name + (who?.role ? ' · ' + who?.role : '')">
+                    <span class="avatar" [class.sky]="item.row % 3 === 1" [class.indigo]="item.row % 3 === 2" aria-hidden="true">
+                      @if (who) { {{ initials(label) }} } @else { <match-icon name="file" [size]="16" /> }
+                    </span>
+                    <span class="copy">
+                      <span class="name">
+                        {{ label }}
+                        @if (marks.length) {
+                          <span class="marks"><span class="visually-hidden">Sources</span>
+                            @for (number of marks; track number) { <mark>{{ number }}</mark> }
+                          </span>
+                        }
+                      </span>
+                      @if (who) {
+                        @if (who.role) { <span class="detail">{{ who.role }}</span> }
+                        <span class="file" [class.duplicate]="duplicateNames().has(label)">{{ doc.name }}</span>
+                      } @else if (summary(doc)) {
+                        <span class="detail" [title]="detailsTitle(doc)">{{ summary(doc) }}</span>
+                      }
+                    </span>
+                    <input type="checkbox" [checked]="isSelected(doc.name)" [disabled]="busy()" (change)="toggle(doc.name)" />
+                  </label>
+                </li>
+              }
+            </ul>
+          }
+        } @empty {
+          @if (filter().trim()) {
+            <p>No matches. Try a shorter name or clear the filter.</p>
+          } @else if (api.job() === null) {
+            <p>No documents yet. <a routerLink="/admin/documents">Add files in Admin.</a></p>
+          } @else {
+            <p>No résumés are linked to this job yet. Choose another job or <a routerLink="/admin/jobs">link résumés in Admin.</a></p>
+          }
+        }
+      </div>
+    </section>
+    @if (count) {
+      <section class="quick">
+        <h2 class="caption">Quick questions</h2>
+        @for (prompt of quickQuestions(); track prompt.icon) {
+          <button type="button" [disabled]="busy()" [title]="prompt.question" (click)="askQuick(prompt.question)">
+            <match-icon [name]="prompt.icon" [size]="16" />
+            {{ prompt.label }}
+          </button>
+        }
+      </section>
+    }
+  </div>
+}
+
+<svg class="landscape" viewBox="0 0 202 94" aria-hidden="true">
+  <circle cx="153" cy="29" r="15" fill="currentColor" opacity=".11" />
+  <path d="M0 31Q42 18 89 55T202 31V94H0Z" fill="currentColor" opacity=".045" />
+  <path d="M0 60C68 90 106 10 202 49V94H0Z" fill="currentColor" opacity=".065" />
+  <g stroke="currentColor" opacity=".19" stroke-width=".85" fill="none">
+    <path d="M0 58C58 20 106 108 202 47 M0 63C58 25 106 111 202 51 M0 68C58 30 106 114 202 55
+             M0 73C58 35 106 117 202 59 M0 78C58 40 106 120 202 63 M0 83C58 45 106 123 202 67
+             M0 88C58 50 106 126 202 71 M0 93C58 55 106 129 202 75 M0 98C58 60 106 132 202 79" />
+  </g>
+</svg>

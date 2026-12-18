@@ -1,0 +1,40 @@
+:host { display: block; min-width: 0; }
+.summary { margin: 0 0 15px; font-size: 16px; overflow-wrap: anywhere; }
+.matrix { overflow-x: auto; border: 1px solid var(--rule); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+tr + tr, tbody tr { border-top: 1px solid #e7eef8; }
+th { font-weight: 600; }
+thead { background: var(--paper); color: var(--ink-soft); font-size: 12px; }
+thead th { padding: 10px 6px; overflow-wrap: anywhere; }
+th:first-child { width: 32%; min-width: 100px; padding: 12px 14px; text-align: left; overflow-wrap: anywhere; }
+td { padding: 7px 3px; min-width: 84px; text-align: center; }
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--action);
+  background: transparent;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  min-height: 36px;
+  width: 100%;
+  padding: 6px 3px;
+  overflow-wrap: anywhere;
+}
+.title-only, td span, .note { color: var(--ink-soft); font-size: 12px; font-weight: 400; }
+.title-only { text-decoration: underline dotted; text-underline-offset: 3px; }
+button:hover, button[aria-pressed="true"] { background: var(--accent-soft); color: var(--action); }
+button[aria-pressed="true"] { border-color: var(--accent); }
+.note { margin: 8px 0 0; overflow-wrap: anywhere; }
+.note + .note { margin-top: 2px; }
+@media (max-width: 520px) {
+  th:first-child { min-width: 80px; padding: 8px; width: 26%; }
+  td { min-width: 73px; padding: 4px 1px; }
+  table, button, td span { font-size: 12px; }
+  button { min-height: 44px; font-size: 11px; }
+}

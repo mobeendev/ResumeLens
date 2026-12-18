@@ -1,7 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
-import { Observable } from 'rxjs';
+import { MatchIcon } from '../matching/match-icon';
+import { Matching } from '../matching/matching';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize, Observable } from 'rxjs';
 
 import { Api, detailsTitle, documentSummary, errorMessage, person } from '../api';
 import { Category, DocumentInfo, DocumentTypes, Job } from '../models';
@@ -51,7 +54,8 @@ const NOTICE_MS = 6000;
  * change sends the admin password; a 401 asks for it again.
  */
 @Component({
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, Matching, MatchIcon, RouterLink],
+  host: { '[class.match-page]': 'signedIn() && page() === "matching"' },
   selector: 'app-admin',
   styleUrls: ['./admin.css', './workspace.css'],
   templateUrl: './admin.html',
@@ -61,6 +65,48 @@ export class Admin {
   private router = inject(Router);
   protected summary = documentSummary;
   protected detailsTitle = detailsTitle;
+
+  private params = toSignal(inject(ActivatedRoute).paramMap);
+  protected page = computed(() => this.params()?.get('page') ?? 'overview');
+  protected pages = [
+    { path: 'overview', label: 'Overview' },
+    { path: 'jobs', label: 'Jobs' },
+    { path: 'documents', label: 'Documents' },
+    { path: 'matching', label: 'Match & compare' },
+  ];
+  protected linking = signal(false);
+  private linkRevision = 0;
+  protected jobsLoaded = signal(false);
+  protected comparisonJob = signal<number | null>(null);
+  protected initialMatch = computed(() => this.jobs().find(j => j.id === this.comparisonJob())?.id
+    ?? this.jobs().find(j => j.documents)?.id ?? this.jobs()[0]?.id);
+
+  protected navigate(event: MouseEvent, page: string) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (page === this.page()) return;
+    if (this.dirty()) this.showPanel();
+    this.leave(() => {
+      if (page === 'matching') this.comparisonJob.set(this.form()?.id ?? null);
+      this.closeForm();
+      this.editing.set('');
+      this.confirmingDocument.set('');
+      this.router.navigate(['/admin', page]).then(() => window.scrollTo(0, 0));
+    });
+  }
+
+  protected goToJob(id: number) {
+    this.router.navigate(['/admin/jobs']).then(() => this.openJob(id));
+  }
+
+  protected compare() {
+    if (this.dirty()) this.showPanel();
+    this.leave(() => {
+      this.comparisonJob.set(this.form()?.id ?? null);
+      this.closeForm();
+      this.router.navigate(['/admin/matching']).then(() => window.scrollTo(0, 0));
+    });
+  }
 
   protected signedIn = signal(false);
   protected reveal = signal(false);
@@ -173,6 +219,7 @@ export class Admin {
   signOut() {
     this.api.setAdminPassword('');
     this.signedIn.set(false);
+    this.comparisonJob.set(null);
     this.closeForm();
   }
 
@@ -210,11 +257,20 @@ export class Admin {
   /** Reloads the lists, and the open job's linked résumés. */
   private load() {
     this.api.getCategories().subscribe({ next: (list) => this.categories.set(list), error: (e) => this.fail(e) });
-    this.api.getJobs().subscribe({ next: (list) => this.jobs.set(list), error: (e) => this.fail(e) });
+    this.api.getJobs().subscribe({
+      next: list => { this.jobs.set(list); this.jobsLoaded.set(true); },
+      error: e => { this.jobsLoaded.set(true); this.fail(e); },
+    });
     this.api.getDocuments().subscribe({ next: (list) => this.documents.set(list), error: (e) => this.fail(e) });
     const id = this.form()?.id;
     if (id != null) {
-      this.api.getJob(id).subscribe({ next: (job) => this.edit({ documents: job.documents }), error: (e) => this.fail(e) });
+      const revision = ++this.linkRevision;
+      this.api.getJob(id).subscribe({
+        next: job => {
+          if (this.form()?.id === job.id && revision === this.linkRevision) this.edit({ documents: job.documents });
+        },
+        error: e => this.fail(e),
+      });
     }
   }
 
@@ -265,7 +321,11 @@ export class Admin {
    * open job has unsaved changes, after the admin agrees to discard them.
    */
   protected leave(action: () => void) {
-    if (this.dirty()) this.leaving.set(action);
+    if (this.dirty()) {
+      this.leaving.set(action);
+      if (this.page() !== 'jobs') this.router.navigate(['/admin/jobs']);
+      this.showPanel();
+    }
     else action();
   }
 
@@ -330,6 +390,10 @@ export class Admin {
         ? this.api.addJob(form.category, form.title, form.description)
         : this.api.updateJob(form.id, form.category, form.title, form.description);
     this.run(request, (job) => {
+      if (this.form() !== form) {
+        this.load();
+        return;
+      }
       const fields = { category: job.category_id, title: job.title, description: job.description };
       this.saved.set(fields);
       this.leaving.set(null);
@@ -354,8 +418,12 @@ export class Admin {
     const names = form.documents.includes(name)
       ? form.documents.filter((n) => n !== name)
       : [...form.documents, name];
-    this.run(this.api.setJobDocuments(form.id!, names), (job) => {
-      this.edit({ documents: job.documents });
+    if (this.linking()) return;
+    this.linking.set(true);
+    this.linkRevision++;
+    const update = this.api.setJobDocuments(form.id!, names).pipe(finalize(() => this.linking.set(false)));
+    this.run(update, (job) => {
+      if (this.form()?.id === job.id) this.edit({ documents: job.documents });
       this.load();
     });
   }

@@ -1,0 +1,173 @@
+<main [class.scored]="!!result()">
+  <header class="page-title">
+    <div>
+      <h1>Candidate matching</h1>
+      @if (!result()) {
+        <p>Compare résumés against a job description and review the evidence for each match.</p>
+      }
+    </div>
+    <button class="plain help" (click)="guide.showModal()"><match-icon name="help" /> How scoring works</button>
+  </header>
+
+  <div class="setup">
+    <section class="panel opening" aria-labelledby="job-label">
+      <h2 id="job-label">Job opening</h2>
+      <div class="selector">
+        <span class="job-icon"><match-icon name="jobs" [size]="22" /></span>
+        <div>
+          <strong>{{ job()?.title }}</strong>
+          <span>{{ job()?.category }}</span>
+        </div>
+        <match-icon name="down" [size]="20" />
+        <select aria-labelledby="job-label" data-testid="job-select" [disabled]="busy()"
+          (change)="changeJob(+$any($event.target).value)">
+          @for (item of jobs(); track item.id) {
+            <option [value]="item.id" [selected]="id() === item.id">{{ item.title }} · {{ item.category }} ({{ item.documents }})</option>
+          }
+        </select>
+      </div>
+      @if (detail.error()) {
+        <p role="alert">Unable to load this job. <button class="plain" (click)="detail.reload()">Try again</button></p>
+      } @else if (detail.isLoading()) {
+        <p role="status">Loading job details…</p>
+      } @else if (detail.hasValue() && !result()) {
+        @let description = detail.value().description;
+        <p class="description">{{ description.length > 320 && !expanded() ? description.slice(0, 320) + '…' : description }}</p>
+        @if (description.length > 320) {
+          <button class="plain more" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+            {{ expanded() ? 'Show less' : 'Read full description' }}
+          </button>
+        }
+        <div class="section-head">
+          <h2>Linked résumés <span class="count">{{ roster().length }}</span></h2>
+          <button class="plain" [disabled]="busy()" (click)="manage.emit(id())">Manage <match-icon name="external" [size]="15" /></button>
+        </div>
+        <ul class="roster">
+          @for (file of roster(); track file.name) {
+            <li>
+              <span class="avatar" aria-hidden="true">{{ file.avatar }}</span>
+              <div class="profile">
+                <strong>{{ file.display }}</strong>
+                @if (file.role) { <span>{{ file.role }}</span> }
+              </div>
+              <a [href]="fileUrl(file.name)" [title]="file.name" [attr.aria-label]="'View résumé for ' + file.display"
+                target="_blank" rel="noopener noreferrer"><match-icon name="file" [size]="16" /> View<span>résumé</span></a>
+            </li>
+          } @empty {
+            <li class="empty">Use Manage to link résumés to this job.</li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="panel settings" aria-label="Scoring settings">
+      <div class="section-head">
+        @if (!result()) { <h2>Scoring weights</h2> }
+        <button class="outline" data-testid="weight-toggle" (click)="edit(editor)" [disabled]="busy()">
+          <match-icon name="sliders" [size]="16" /> {{ result() ? 'Edit weights' : 'Adjust' }}
+        </button>
+      </div>
+      @if (!result()) {
+        <div class="allocation">
+          <div class="donut" aria-hidden="true">
+            <svg viewBox="0 0 112 112">
+              @for (arc of ring(); track arc.factor) {
+                @if (applied()[arc.factor]) {
+                  <circle cx="56" cy="56" r="48" fill="none" pathLength="100" stroke-width="14"
+                    [class]="arc.factor" [attr.stroke-dasharray]="arc.length + ' 100'"
+                    [attr.stroke-dashoffset]="-arc.offset" transform="rotate(-90 56 56)" />
+                }
+              }
+            </svg>
+            <div><strong>100%</strong><span>Total</span></div>
+          </div>
+          <dl>
+            @for (factor of factors; track factor) {
+              <div [class]="factor"><dt>{{ labels[factor] }}</dt><dd>{{ applied()[factor] }}%</dd></div>
+            }
+          </dl>
+        </div>
+      }
+      <div class="action">
+        <button class="primary" data-testid="run-match" [disabled]="busy() || !roster().length"
+          (click)="result() ? confirmRun.showModal() : run()">
+          @if (busy()) { <span class="spinner"></span> Comparing… }
+          @else if (result()) { <match-icon name="reset" /> Run again }
+          @else { <match-icon name="spark" [size]="19" /> {{ roster().length === 1 ? 'Score résumé' : 'Compare candidates' }} }
+        </button>
+        @if (!result() && !busy()) {
+          <p class="cost">This sends the job description and linked résumés to OpenAI and uses API credits.</p>
+        }
+      </div>
+    </section>
+  </div>
+
+  @if (busy()) {
+    <div class="notice" role="status">Checking evidence in {{ roster().length }} {{ roster().length === 1 ? 'résumé' : 'résumés' }}. Keep this page open.
+      @if (result()) { The previous results are shown below. }
+    </div>
+  }
+  @if (error()) {
+    <div class="notice error" role="alert">{{ error() }} @if (result()) { The previous results are shown below. }</div>
+  }
+  @if (result(); as data) {
+    <p class="visually-hidden" role="status">Comparison ready for {{ job()?.title }}.</p>
+    <app-comparison [result]="data" [weights]="applied()" [effective]="effective()" />
+  }
+</main>
+
+<dialog #editor aria-labelledby="weight-title">
+  <form (submit)="$event.preventDefault(); apply(editor)" novalidate>
+    <div class="section-head">
+      <h2 id="weight-title">Scoring weights</h2>
+      <button type="button" class="icon" aria-label="Close" (click)="editor.close()"><match-icon name="close" [size]="20" /></button>
+    </div>
+    <p>Set how much each category counts. The total must be 100%. Changing weights is free.</p>
+    @for (factor of factors; track factor) {
+      <div [class]="'weight ' + factor">
+        <label [for]="'amount-' + factor">{{ labels[factor] }}</label>
+        <div>
+          <input [id]="'amount-' + factor" [attr.data-testid]="'weight-' + factor" type="number"
+            required min="0" max="100" step="1" [value]="weights()[factor]"
+            aria-describedby="balance" (input)="setWeight(factor, $any($event.target).valueAsNumber)" />
+          <span>%</span>
+        </div>
+        <input type="range" min="0" max="100" [attr.aria-label]="labels[factor] + ' weight'"
+          [value]="weights()[factor] || 0" (input)="setWeight(factor, $any($event.target).valueAsNumber)" />
+      </div>
+    }
+    <div class="section-head total">
+      <button type="button" class="plain" (click)="weights.set(defaults)"><match-icon name="reset" [size]="15" /> Reset defaults</button>
+      <span id="balance" role="status" [class.error]="!valid()">{{ validation() || 'Total 100%' }}</span>
+    </div>
+    <footer>
+      <button type="button" class="outline" (click)="editor.close()">Cancel</button>
+      <button type="submit" class="primary" data-testid="weight-apply" [disabled]="!valid()">Apply weights</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog #guide aria-labelledby="guide-title">
+  <div class="section-head">
+    <h2 id="guide-title">How scoring works</h2>
+    <button class="icon" aria-label="Close" (click)="guide.close()"><match-icon name="close" [size]="20" /></button>
+  </div>
+  <p>All linked résumés are checked against the same requirements from the job description. Select a requirement to see the supporting quotes.</p>
+  <ul class="guide">
+    <li><b>Met</b> earns 100 points. A listed tool can satisfy a skill requirement, but cannot establish years of experience.</li>
+    <li><b>Partial</b> earns 50 points for incomplete evidence.</li>
+    <li><b>Unverified</b> means we couldn’t confirm a match. <b>Unmet</b> means the résumé contradicts a requirement. Both earn 0 points.</li>
+  </ul>
+  <p>Each category averages its requirements. We exclude categories without requirements and rescale the remaining weights. If no weighted evidence is available, the result says “Needs review”.</p>
+  <p>AI can miss details. Check the original résumé and ask about gaps before making a decision.</p>
+  <footer><button class="primary" (click)="guide.close()">Got it</button></footer>
+</dialog>
+
+<dialog #confirmRun aria-labelledby="rerun-title">
+  <h2 id="rerun-title">Run a new comparison?</h2>
+  <p>This sends the job description and linked résumés to OpenAI again, uses API credits and replaces the current results. You can adjust weights for free.</p>
+  <footer>
+    <button class="outline" (click)="confirmRun.close()">Cancel</button>
+    <button class="primary" (click)="confirmRun.close(); run()">Run again</button>
+  </footer>
+</dialog>

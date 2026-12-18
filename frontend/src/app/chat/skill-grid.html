@@ -1,0 +1,51 @@
+<p class="summary">
+  @if (matches().length) {
+    <strong>{{ summary() }}</strong> {{ matches().length === 1 ? 'mentions' : 'mention' }}
+    {{ terms().length === 2 ? 'both skills' : 'all ' + terms().length + ' skills' }}.
+  } @else {
+    I couldn’t verify every requested skill in any one résumé.
+  }
+</p>
+<div class="matrix" tabindex="0" role="region" aria-label="Skill comparison by candidate">
+  <table>
+    <thead><tr>
+      <th scope="col">Candidate</th>
+      @for (term of terms(); track term) { <th scope="col">{{ term }}</th> }
+    </tr></thead>
+    <tbody>
+      @for (row of rows(); track row.name) {
+        <tr>
+          <th scope="row" [title]="row.name">{{ row.label }}</th>
+          @for (cell of row.cells; track $index) {
+            @let term = terms()[$index];
+            <td>
+              @if (cell) {
+                <button type="button" [class.title-only]="cell.titleOnly"
+                  [attr.aria-label]="row.label + ', ' + term + (cell.titleOnly ? ', title only' : '') + ', view evidence'"
+                  [attr.aria-pressed]="active() === cell.source && skill() === term"
+                  (click)="choose.emit({source: cell.source, skill: term})">
+                  @if (cell.titleOnly) {
+                    Title only
+                  } @else {
+                    <match-icon name="check" [size]="15" /> {{ cell.literal }}
+                  }
+                </button>
+              } @else {
+                <span>Unverified</span>
+              }
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+@if (sources().length) {
+  <p class="note">Select a skill to see its résumé excerpt.</p>
+}
+@if (matches().length < rows().length) {
+  <p class="note">A job title alone or a missing mention leaves a skill unverified.</p>
+}
+@if (skipped().length) {
+  <p class="note" role="status">Couldn’t read {{ skipped().join(', ') }}.</p>
+}

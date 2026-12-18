@@ -44,6 +44,7 @@ export interface Source {
   page?: number;
   snippet: string;
   passages: string[]; // the chunks the model read for this source, in reading order
+  skills?: { term: string; literal: string; passage: number; titleOnly: boolean }[];
 }
 
 /** One of the chunks the search found, and what the reranker made of it. */
@@ -59,6 +60,8 @@ export interface Candidate {
 
 /** What the search did for one question: shown in the "Why this answer" panel. */
 export interface Debug {
+  comparison?: { terms: string[]; skipped: string[] };
+  checked?: string[]; // all résumés checked by local skill lookup, including those without a citation
   question: string;
   searched: string | null; // the follow-up rewritten into a complete question
   candidates: Candidate[]; // best reranker score first

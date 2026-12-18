@@ -2,7 +2,7 @@ import secrets
 
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from rag import chat, documents, jobs
 from rag.config import ADMIN_PASSWORD
@@ -190,3 +190,32 @@ def ask(request: AskRequest):
         raise HTTPException(status_code=400, detail=str(error))
     # One JSON object per line (NDJSON): the sources, then the answer piece by piece.
     return StreamingResponse(lines, media_type="application/x-ndjson")
+
+
+class MatchWeights(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    skills: int = Field(ge=0, le=100)
+    experience: int = Field(ge=0, le=100)
+    education: int = Field(ge=0, le=100)
+
+    @model_validator(mode="after")
+    def check_total(self):
+        if self.skills + self.experience + self.education != 100:
+            raise ValueError("Weights must add up to 100%.")
+        return self
+
+
+class MatchRequest(BaseModel):
+    weights: MatchWeights
+
+
+@app.post("/api/admin/jobs/{job_id}/match", dependencies=[Depends(admin)])
+def match_job(job_id: int, request: MatchRequest):
+    from rag.matching import evaluate
+
+    try:
+        return evaluate(job_id, request.weights.model_dump())
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(status_code=502, detail="Could not evaluate the job. Check model access and retry.") from error

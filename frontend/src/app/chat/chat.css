@@ -1,427 +1,160 @@
 :host {
-  --ink: #142e34;
-  --accent: #066860;
-  --accent-soft: #e2f5ef;
-  --rule: #d7e3e2;
-  --paper: #f3f8f7;
-  color: var(--ink);
-  background: var(--paper);
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  background: var(--surface);
+}
+app-evidence { flex: 0 0 var(--inspector); }
+.thread {
+  --gutter: clamp(18px, 2.2vw, 36px);
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  min-height: 0;
 }
-
-.log {
-  flex: 1;
-  overflow-y: auto;
-  padding: 32px 40px 16px;
+.scope, .turn, footer, .empty { width: min(100%, 840px); margin-inline: auto; padding-inline: var(--gutter); }
+.scope, .agent, .chip, .ask, button { display: flex; align-items: center; gap: 8px; }
+.scope {
+  font-size: 14px;
+  padding-block: 22px 14px;
 }
-
-/* One centred reading column: the questions, answers and the question box share its width. */
-.turn,
-.empty,
-.ask {
-  max-width: 720px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.turn {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 36px;
-}
-
-/* Your question sits on the right, the answer reads full width on the left. */
+.scope strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scope match-icon, .starters match-icon { color: var(--accent); }
+.counter { color: var(--ink-soft); font-size: 12px; margin-left: auto; font-weight: 450; white-space: nowrap; }
+.log { flex: 1; min-height: 0; overflow-y: auto; position: relative; overflow-anchor: none; }
+.turn { display: flex; flex-direction: column; padding-block: 12px 24px; }
+.turn + .turn { padding-top: 24px; border-top: 1px solid var(--rule); }
 .question {
+  margin: 0 0 22px;
   align-self: flex-end;
-  max-width: 85%;
-  margin: 0 0 14px;
-  padding: 11px 17px;
-  border-radius: 14px 14px 4px 14px;
-  background: #104846;
-  color: var(--on-ink);
+  max-width: 90%;
+  padding: 12px 17px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  font-size: 15px;
+  background: var(--accent-soft);
+  border-radius: 15px 15px 3px 15px;
 }
-
-.answer {
-  animation: rise 0.35s ease-out both;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
-/* .answer-text is filled with [innerHTML], so its inner styles are in src/styles.css. */
-.answer-text {
-  font-family: var(--reading);
-  font-size: 17px;
-  line-height: 1.6;
-}
-
-/* The highlighter: citations in the text and on the chips use the same mark. */
-mark {
-  padding: 0 3px;
-  border-radius: 2px;
-  background: var(--highlight);
-  color: var(--ink);
-}
-
-.sources {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-  animation: rise 0.35s ease-out both;
-}
-
-.sources li {
-  max-width: 100%;
-}
-
-/* A chip opens its source in the preview pane. */
-.chip {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  max-width: 100%;
-  padding: 3px 10px 3px 4px;
+.question-scope { margin: -12px 0 16px; text-align: right; font-size: 12px; color: var(--ink-soft); }
+.agent { font-weight: 680; margin-bottom: 12px; letter-spacing: -.2px; }
+.answer { min-width: 0; }
+.answer-text { font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+.tip, .chip-page { color: var(--ink-soft); font-size: 12px; }
+.tip { margin: 16px 0 8px; }
+.sources, .suggest { display: flex; gap: 8px; flex-wrap: wrap; padding: 0; list-style: none; margin: 0; }
+.sources li { min-width: 0; max-width: 100%; }
+button {
   border: 1px solid var(--rule);
-  border-radius: 6px;
+  border-radius: 9px;
+  padding: 8px 12px;
   background: var(--surface);
   font-size: 13px;
+  color: var(--action);
+  font-weight: 550;
   text-align: left;
 }
-
-.chip:hover {
-  border-color: var(--accent);
-}
-
-.chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.chip-number {
-  font-weight: 600;
-  background: linear-gradient(var(--highlight), var(--highlight)) no-repeat;
-  background-size: 100% 100%;
-  animation: ink-in 0.5s 0.35s var(--sweep) both;
-}
-
-@keyframes ink-in {
-  from {
-    background-size: 0 100%;
-  }
-}
-
-.chip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chip-page {
-  flex: none;
-  color: var(--ink-soft);
-}
-
-/*
- * Waiting for an answer: placeholder lines that a highlighter strokes across, one after another.
- * With reduced motion the strokes stay still and half-drawn.
- */
-.searching {
-  display: grid;
-  gap: 12px;
-}
-
-.searching-label {
-  margin: 0;
-  font-size: 14px;
-  color: var(--ink-soft);
-  overflow-wrap: anywhere;
-}
-
-.lines {
-  display: grid;
-  gap: 10px;
-  max-width: 52ch;
-}
-
-.lines span {
-  position: relative;
-  height: 11px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--rule);
-}
-
-.lines span:nth-child(2) {
-  width: 88%;
-}
-
-.lines span:nth-child(3) {
-  width: 58%;
-}
-
-.lines span::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--highlight);
-  transform-origin: left;
-  transform: scaleX(0.5);
-  animation: stroke 2.1s var(--sweep) infinite;
-}
-
-.lines span:nth-child(2)::after {
-  animation-delay: 0.3s;
-}
-
-.lines span:nth-child(3)::after {
-  animation-delay: 0.6s;
-}
-
-@keyframes stroke {
-  0% {
-    transform: scaleX(0);
-    opacity: 1;
-  }
-  45% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-  75%,
-  100% {
-    transform: scaleX(1);
-    opacity: 0;
-  }
-}
-
-/* Suggested next questions: a click asks one. */
-.followups {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 14px;
-  animation: rise 0.35s ease-out both;
-}
-
-.followup {
-  max-width: 100%;
-  padding: 5px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 14px;
-  background: none;
-  color: var(--accent);
-  font-size: 14px;
-  text-align: left;
-}
-
-.followup:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.followup:disabled {
-  opacity: 0.5;
-}
-
-.failed p {
-  margin: 0 0 8px;
-  color: var(--error);
-}
-
-.failed button {
-  padding: 4px 12px;
-  border: 1px solid var(--error);
-  border-radius: 6px;
-  background: none;
-  color: var(--error);
-}
-
+button:hover:enabled, button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+button:disabled { opacity: .6; }
+.chip { max-width: 100%; padding: 6px 10px 6px 6px; }
+.chip-page { flex: none; }
+.chip-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+mark { background: var(--accent-soft); color: var(--action); border-radius: 5px; padding: 1px 6px; }
+.failed, .coverage { padding: 14px; border-radius: 10px; margin-top: 10px; overflow-wrap: anywhere; }
+.failed { color: var(--error); background: var(--error-soft); }
+.coverage { background: var(--paper); color: var(--ink-soft); font-size: 13px; }
+.failed p, .coverage p { margin: 0 0 8px; }
+.followups { font-size: 13px; margin-top: 10px; }
+.followups summary { cursor: pointer; color: var(--ink-soft); font-weight: 600; width: fit-content; }
+.followups button { margin-top: 6px; }
+.searching { color: var(--ink-soft); overflow-wrap: anywhere; }
+.lines { display: grid; gap: 12px; }
+.lines span { height: 10px; background: var(--accent-soft); border-radius: 8px; animation: pulse 1s ease-in-out alternate infinite; }
+.lines span:nth-child(2) { width: 87%; animation-delay: .15s; }
+.lines span:last-child { width: 60%; animation-delay: .3s; }
+@keyframes pulse { to { opacity: .4; } }
 .empty {
-  padding-block: clamp(8px, 10vh, 112px) 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  flex-direction: column;
   text-align: center;
+  padding-block: 24px 48px;
 }
-
-.landscape {
-  margin: 0 auto 20px;
-  width: 110px;
-  height: 74px;
-  border-radius: 50% 50% 10px 10px / 76% 76% 10px 10px;
-  background: #104846;
-}
-
-.empty-title {
-  margin: 0 0 12px;
-  font-size: clamp(28px, 3.6vw, 42px);
-  font-weight: 600;
-  letter-spacing: -.045em;
-  line-height: 1.15;
-}
-
-.empty-text {
-  max-width: 52ch;
-  margin: 0 auto;
-  font-size: 16px;
-  line-height: 1.6;
-  color: var(--ink-soft);
-}
-
-.empty-text mark {
-  font-family: var(--ui);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.ask {
-  display: flex;
-  gap: 8px;
-  width: calc(100% - 80px); /* the same 40px side gaps as .log */
-  margin-bottom: 24px;
-  padding: 9px;
-  border: 1px solid #b5cfca;
-  border-radius: 18px;
-  box-shadow: 0 6px 20px #1048460e;
-  background: var(--surface);
-}
-
-.ask:focus-within {
-  outline: 3px solid #06686020;
-  border-color: var(--accent);
-}
-
-.ask input {
-  font-size: 16px;
-  flex: 1;
-  min-width: 0;
-  padding: 8px 10px;
-  border: none;
-  background: none;
-  outline: none;
-}
-
-.ask button {
-  white-space: nowrap;
-  padding: 8px 14px;
-  border-radius: 7px;
-  font-weight: 600;
-}
-
-.ask button:disabled {
-  opacity: 0.4;
-}
-
-.ask .send {
-  padding: 8px 18px;
-  border: none;
-  background: var(--accent);
-  color: var(--on-ink);
-}
-
-.ask .new-chat {
-  flex: none;
-  border: 1px solid var(--rule);
-  background: none;
-  color: var(--ink-soft);
-}
-
-@media (max-width: 720px) {
-  .log {
-    padding: 24px 18px 12px;
-  }
-
-  .ask {
-    position: sticky; /* the whole page scrolls on phones; keep the question box in view */
-    bottom: 18px;
-    width: calc(100% - 36px);
-    margin-bottom: 18px;
-    box-shadow: 0 18px 0 var(--paper); /* covers the gap below it, so answers don't show through */
-  }
-}
-
+.empty img { box-shadow: 0 6px 20px #2563eb1f; border-radius: 14px; }
+h1 { line-height: 1.2; font-size: clamp(24px, 2.1vw, 34px); letter-spacing: -.9px; margin: 19px 0 10px; }
+.empty p { margin: 0; color: var(--ink-soft); max-width: 440px; line-height: 1.65; overflow-wrap: anywhere; }
 .starters {
+  width: 100%;
+  max-width: 620px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 246px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin: 32px auto 0;
-  max-width: 640px;
+  margin-top: 28px;
 }
-
-.starters .followup {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
-  background: var(--surface);
+.starters button {
+  box-shadow: var(--shadow);
+  border-radius: 13px;
+  gap: 12px;
+  padding: 16px;
   color: var(--ink);
-  font-weight: 500;
-  box-shadow: 0 2px 4px #10484605;
-}
-
-.starters svg {
-  flex: none;
-  color: var(--accent);
-}
-
-@media (max-width: 720px), (max-height: 660px) {
-  .empty { padding-top: 8px; }
-  .landscape { width: 72px; height: 48px; margin-bottom: 12px; }
-  .starters { gap: 8px; margin-top: 18px; }
-  .starters .followup { padding: 10px 14px; }
-  .ask button, .ask .send { padding: 8px 10px; }
-}
-
-/* Under a question asked again about the files the answer before it didn't read */
-.question-scope {
-  align-self: flex-end;
-  margin: -8px 0 14px;
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-
-/* "Read 5 of 8 résumés … Not read: …": the answer can't be taken as covering everyone. */
-.coverage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-top: 12px;
-  padding: 10px 14px;
-  border-left: 3px solid var(--highlight);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--highlight) 22%, var(--surface));
+  min-height: 82px;
   font-size: 14px;
+  font-weight: 500;
 }
-
-.coverage p {
-  flex: 1 1 260px;
-  margin: 0;
-}
-
-.coverage .secondary {
-  padding: 5px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
+.starters span { overflow-wrap: anywhere; }
+.starters match-icon:last-child { margin-left: auto; color: var(--ink-soft); }
+footer { padding-block: 12px max(22px, env(safe-area-inset-bottom)); }
+.suggest { margin-bottom: 12px; }
+.suggest button { border-radius: 24px; }
+.ask {
   background: var(--surface);
-  color: var(--accent);
-  font-weight: 600;
+  border-radius: 16px;
+  border: 1px solid #a6c1f2;
+  box-shadow: 0 4px 16px #2149880e;
+  padding: 9px 10px 9px 17px;
 }
-
-.coverage .secondary:hover:not(:disabled) {
-  border-color: var(--accent);
+.ask:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+.ask input { flex: 1; min-width: 0; background: transparent; padding: 7px 0; font-size: 15px; outline: 0; border: none; }
+.ask input::placeholder { color: #586f90; }
+.ask button { padding: 0; width: 39px; height: 39px; border: none; background: var(--accent); justify-content: center; color: white; border-radius: 11px; }
+.ask button:enabled:hover { background: var(--action); }
+.ask match-icon { transform: rotate(-90deg); }
+dialog {
+  position: fixed;
+  margin: auto 0 auto auto;
+  padding: 0;
+  border: 0;
+  width: min(100%, 380px);
+  max-width: 100%;
+  max-height: 100dvh;
+  background: var(--paper);
 }
-
-.coverage .secondary:disabled {
-  opacity: 0.5;
+dialog::backdrop { background: #152e5066; }
+dialog app-evidence { height: 100dvh; }
+.close { position: absolute; top: 14px; right: 12px; padding: 11px; z-index: 1; }
+@media (max-width: 760px) {
+  .thread { --gutter: 14px; }
+  .scope { padding-block: 13px 8px; }
+  .ask input { font-size: 16px; }
+  .suggest button { font-size: 12px; padding: 8px 10px; }
+  .empty { padding-block: 14px; }
+  .empty img { width: 36px; height: 36px; }
+  .starters { gap: 8px; margin-top: 18px; }
+  .starters button { padding: 11px 12px; min-height: 48px; font-size: 13px; }
+  footer { padding-block: 8px max(12px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 540px) {
+  .starters { grid-template-columns: 1fr; }
+  h1 { margin-top: 14px; }
+  .question { font-size: 14px; }
+}
+@media (max-height: 750px) {
+  .scope { padding-block: 12px 8px; }
+  .turn { padding-block: 10px; }
+  .question { margin-bottom: 14px; }
+  footer { padding-block: 8px 12px; }
+}
+@media (max-width: 380px), (max-height: 570px) {
+  .suggest { display: none; }
 }

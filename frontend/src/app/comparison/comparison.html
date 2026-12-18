@@ -1,0 +1,141 @@
+<header>
+  <h2>Candidate comparison</h2>
+  <button type="button" class="action export" data-testid="export" [disabled]="!candidates().length" (click)="exportCsv()">
+    <match-icon name="download" /> Export CSV
+  </button>
+</header>
+<div class="controls">
+  <button class="action" type="button" data-testid="candidate-picker" (click)="picker.showModal()">
+    <match-icon name="people" /> Candidates ({{ candidates().length }}/{{ result().candidates.length }}) <match-icon name="down" [size]="14" />
+  </button>
+  <label class="toggle"><input type="checkbox" data-testid="gaps" [checked]="gaps()" (change)="gaps.set(!gaps())" /> Gaps only</label>
+  @if (rows().length) {
+    <button type="button" class="evidence" (click)="openRows()">
+      {{ allOpen() ? 'Hide evidence' : 'Show all evidence' }}
+      <match-icon name="down" [class.flip]="allOpen()" [size]="15" />
+    </button>
+  }
+</div>
+<dialog #picker aria-labelledby="picker-title">
+  <header>
+    <h2 id="picker-title">Choose candidates</h2>
+    <button type="button" aria-label="Close" (click)="picker.close()"><match-icon name="close" [size]="20" /></button>
+  </header>
+  <div class="tools">
+    <button type="button" (click)="all()">Select all</button>
+    <button type="button" (click)="clear()">Clear</button>
+  </div>
+  <div class="choices">
+    @for (c of result().candidates; track c.name) {
+      <label>
+        <input type="checkbox" data-testid="candidate-toggle" [checked]="selected().has(c.name)" (change)="toggle(c.name)" />
+        <span>{{ c.person || c.name }} <small>{{ c.name }}</small></span>
+      </label>
+    }
+  </div>
+  <button type="button" class="action done" (click)="picker.close()">Done</button>
+</dialog>
+
+@if (candidates().length) {
+  @if (hasReview()) {
+    <p class="review-note">Needs review means no weighted requirement had verifiable evidence. Check the original résumé before drawing conclusions.</p>
+  }
+  <div class="scroll" tabindex="0" role="region" aria-label="Candidate comparison">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Overall match</th>
+          @for (c of candidates(); track c.name) {
+            <th scope="col" data-testid="candidate-column">
+              <div class="summary">
+                <div class="identity">
+                  <span class="avatar" aria-hidden="true">{{ initials(c.person || c.name) }}</span>
+                  <div>
+                    <strong>{{ c.person || c.name }}</strong>
+                    <a [href]="fileUrl(c.name)" target="_blank" rel="noopener noreferrer" [title]="c.name"
+                      [attr.aria-label]="'Open résumé for ' + (c.person || c.name)">View résumé <match-icon name="external" [size]="14" /></a>
+                  </div>
+                </div>
+                <span class="score" data-testid="score" [class.review]="c.overall === null">
+                  {{ c.error ? 'Unavailable' : c.overall === null ? 'Needs review' : percent(c.overall) }}
+                </span>
+              </div>
+              @if (c.error) { <p class="error">{{ c.error }}</p> }
+              @if (!c.error) { <p class="mobile-summary">{{ c.summary }}</p> }
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (category of categories; track category) {
+          @let weight = effective()?.[category];
+          @if (weight != null) {
+            <tr class="metric" [class]="category">
+              <th scope="row">{{ category }} <small>{{ weight }}% weight</small></th>
+              @for (c of candidates(); track c.name) {
+                <td>
+                  <span class="mobile-label">{{ c.person || c.name }}</span>
+                  <div class="progress">
+                    <span><i [style.width.%]="c.scores[category] ?? 0"></i></span>
+                    {{ percent(c.scores[category]) }}
+                  </div>
+                </td>
+              }
+            </tr>
+          }
+        }
+        <tr class="divider">
+          <th scope="row">Requirements</th>
+          @for (c of candidates(); track c.name) {
+            <td>{{ c.error ? 'Unavailable' : c.summary }}</td>
+          }
+        </tr>
+        @for (row of rows(); track row.id) {
+          @let open = expanded().has(row.id);
+          <tr class="criterion" [class.open]="open">
+            <th scope="row">
+              <button type="button" (click)="toggleRow(row.id)" [attr.aria-expanded]="open">
+                <span><small>{{ row.category }}</small>{{ row.requirement }}</span>
+                <match-icon name="down" [class.flip]="open" [size]="16" />
+              </button>
+            </th>
+            @for (item of row.cells; track $index) {
+              @let candidate = candidates()[$index];
+              <td>
+                <div class="cell">
+                  <span class="mobile-label">{{ candidate.person || candidate.name }}</span>
+                  @if (item) {
+                    <button class="status" type="button" [attr.data-status]="item.status"
+                      [attr.aria-expanded]="open" (click)="toggleRow(row.id)"
+                      [attr.aria-label]="(candidate.person || candidate.name) + ', ' + row.requirement + ', ' + labels[item.status]">
+                      <match-icon [size]="14" [name]="item.status === 'met' ? 'check' : item.status === 'partial' ? 'half' : item.status === 'unmet' ? 'close' : 'minus'" />
+                      {{ labels[item.status] }}
+                    </button>
+                  } @else { <small>Unavailable</small> }
+                </div>
+                @if (open && item) {
+                  @if (item.evidence) {
+                    <blockquote>“@for (part of fragments(item); track $index) {
+                      @if ($odd) {<mark>{{ part }}</mark>} @else {<span>{{ part }}</span>}
+                    }”</blockquote>
+                    <a [href]="fileUrl(candidate.name) + (item.page ? '#page=' + item.page : '')" target="_blank" rel="noopener noreferrer">
+                      {{ item.listed ? 'Listed skill' : 'Résumé' }}{{ item.page ? ' · Page ' + item.page : '' }}
+                      <match-icon name="external" [size]="13" />
+                    </a>
+                  } @else {
+                    <p>No verified passage for this requirement.</p>
+                  }
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr><td class="empty" [attr.colspan]="candidates().length + 1">{{ gaps() ? 'No gaps in the selected résumés.' : 'No requirements available.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="footnote">Only categories in the job description count. Weights are rescaled to 100%. Export to keep a copy before changing jobs or leaving this page.</p>
+} @else {
+  <p class="empty">Choose at least one candidate to compare résumés.</p>
+}

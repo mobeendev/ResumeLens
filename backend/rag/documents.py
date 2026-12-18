@@ -1,4 +1,10 @@
 from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
+from threading import Lock
+from uuid import uuid4
+
+from qdrant_client import models
 
 from langchain_community.document_loaders import Docx2txtLoader, PyPDFLoader, TextLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -17,6 +23,10 @@ from rag.config import (
 from rag.store import client, source_filter, vector_store
 
 
+# Serialize publication and deletion within this API process.
+_publish_lock = Lock()
+
+
 def add_document(name, data, job=None):
     """Stores, classifies and indexes a file; with a job ID, also links it to that job."""
     name = Path(name).name  # base name only, so a crafted name can't leave uploads/
@@ -28,13 +38,14 @@ def add_document(name, data, job=None):
     if job is not None:
         jobs.get_job(job)  # ValueError before any work if the job doesn't exist
 
-    remove_stored(name)  # clear any older version; its job links stay (the name is the ID)
-    Path(UPLOAD_DIR).mkdir(exist_ok=True)
-    path = Path(UPLOAD_DIR) / name
-    path.write_bytes(data)
-
-    try:
-        pages = load_pages(path)
+    folder = Path(UPLOAD_DIR)
+    folder.mkdir(exist_ok=True)
+    path = folder / name
+    # Same filesystem for atomic replacement. The temporary directory is not a listed file.
+    with TemporaryDirectory(dir=folder) as work:
+        staged = Path(work) / name
+        staged.write_bytes(data)
+        pages = load_pages(staged)
 
         # add_start_index records where each chunk starts on its page (or in its file).
         splitter = RecursiveCharacterTextSplitter(
@@ -55,14 +66,34 @@ def add_document(name, data, job=None):
                 metadata["page"] = chunk.metadata["page"] + 1  # PyPDFLoader counts from 0
             chunk.metadata = metadata
 
-        vector_store.add_documents(chunks)
-    except Exception:
-        # Don't leave a file in uploads/ with no chunks behind it, or links to a file that's gone.
-        delete_document(name)
-        raise
+        # Distinct IDs let us undo even a partially completed batch without
+        # deleting the existing version's points or forgetting its job links.
+        ids = [str(uuid4()) for _ in chunks]
+        with _publish_lock:
+            previous = Path(work) / "previous"
+            if path.exists():
+                copyfile(path, previous)
+            try:
+                vector_store.add_documents(chunks, ids=ids)
+                staged.replace(path)
+                try:
+                    jobs.register_document(name, job)
+                except Exception:
+                    if previous.exists():
+                        previous.replace(path)
+                    else:
+                        path.unlink(missing_ok=True)
+                    raise
+            except Exception:
+                client.delete(COLLECTION, points_selector=ids)
+                raise
 
-    if job is not None:
-        jobs.link(job, name)
+            # Publish succeeded. Never undo the new version on a cleanup failure.
+            if previous.exists():
+                stale = source_filter(name)
+                stale.must_not = [models.HasIdCondition(has_id=ids)]
+                client.delete(COLLECTION, points_selector=stale)
+
     return {"name": name, "chunks": len(chunks), **kind}
 
 
@@ -147,8 +178,9 @@ def document_path(name):
 
 def delete_document(name):
     """Deletes the file, its chunks and its links to jobs."""
-    remove_stored(name)
-    jobs.forget_document(name)
+    with _publish_lock:
+        remove_stored(name)
+        jobs.forget_document(name)
 
 
 def remove_stored(name):

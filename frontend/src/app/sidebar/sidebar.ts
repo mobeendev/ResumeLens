@@ -1,8 +1,27 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { forkJoin, of, Subscription } from 'rxjs';
 
 import { Api, detailsTitle, documentSummary, errorMessage, person } from '../api';
+import { initials, MatchIcon } from '../matching/match-icon';
 import { DocumentInfo, DocumentTypes, Job, JobDetail } from '../models';
+
+/** Only suggest the backend's all-skills lookup for an explicit, unambiguous list. */
+function skillPrompt(description: string): string | null {
+  const list = description.match(
+    /\b(?:(?:experience (?:with|in|using)|knowledge of|proficiency (?:with|in))\b|(?:skills|technologies|tools)\s*:)\s*([^\n;]+?)(?:\.(?=\s|$)|,\s*plus\b|\s+(?:is|are) (?:required|essential|preferred)\b|[;\n]|$)/i,
+  )?.[1];
+  if (!list || /\b(?:or|not|except|without|but|years?|months?|more|best|who|which|how|why|with|in|than|using|for)\b/i.test(list)) {
+    return null;
+  }
+  const terms = list.trim().split(/\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+/i);
+  if (terms.length < 2 || terms.length > 10 || new Set(terms.map(term => term.toLowerCase())).size !== terms.length ||
+      terms.some(term => !/^[\p{L}\p{N}_.+#/-]+(?: [\p{L}\p{N}_.+#/-]+){0,2}$/u.test(term))) {
+    return null;
+  }
+  return `Who mentions ${terms.slice(0, -1).join(', ')} and ${terms.at(-1)}?`;
+}
 
 /** A row of the list: the file, and its place in the whole list (staggers the search sweep). */
 interface Row {
@@ -22,21 +41,75 @@ interface Group {
  * search. Uploading, deleting and changing types are on the admin page.
  */
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, MatchIcon],
   selector: 'app-sidebar',
   styleUrl: './sidebar.css',
   templateUrl: './sidebar.html',
+  host: { role: 'complementary', 'aria-label': 'Search scope and quick questions' },
 })
 export class Sidebar {
-  protected api = inject(Api);
+  readonly busy = input(false);
+  readonly ask = output<string>();
+  readonly jobChanged = output<void>();
+  readonly documents = signal<DocumentInfo[]>([]);
+  readonly job = signal<JobDetail | null>(null);
+  readonly loading = signal(true);
+  readonly scopeTitle = computed(() => this.jobs().find(job => job.id === this.api.job())?.title ?? 'All documents');
+  readonly skillQuestion = computed(() => skillPrompt(this.job()?.description ?? ''));
 
-  protected documents = signal<DocumentInfo[]>([]);
+  protected api = inject(Api);
+  private destroyRef = inject(DestroyRef);
+  private request?: Subscription;
+
   protected types = signal<DocumentTypes>({});
   protected jobs = signal<Job[]>([]);
-  protected job = signal<JobDetail | null>(null); // the picked job, with its description
   protected error = signal('');
   protected expanded = signal(false);
   protected filter = signal('');
+  protected initials = initials;
+  protected duplicateNames = computed(() => {
+    const seen = new Set<string>();
+    const duplicates = new Set<string>();
+    for (const doc of this.documents()) {
+      const name = person(doc)?.name;
+      if (!name) continue;
+      if (seen.has(name)) duplicates.add(name);
+      seen.add(name);
+    }
+    return duplicates;
+  });
+  protected heading = computed(() => {
+    const docs = this.documents();
+    const resumesOnly = docs.length > 0 && docs.every(doc => doc.type === 'Resume' || person(doc));
+    return this.api.job() !== null || resumesOnly ? 'Candidates' : 'Documents';
+  });
+  protected quickQuestions = computed(() => {
+    const role = this.api.job() !== null;
+    const single = (this.api.selected().length || this.documents().length) === 1;
+    return [
+      {
+        label: single ? 'Skill evidence' : 'Skill comparison',
+        icon: 'compare',
+        question: this.skillQuestion() ?? (single
+          ? 'Which skills does this résumé mention? Cite the supporting passages.'
+          : 'Compare the skills documented in each résumé in a table with citations.'),
+      },
+      {
+        label: 'What needs checking?',
+        icon: 'help',
+        question: role
+          ? 'Which job requirements need further verification for each candidate?'
+          : 'Which claims in these documents need further verification?',
+      },
+      {
+        label: 'Interview questions',
+        icon: 'questions',
+        question: role
+          ? 'Suggest interview questions for each candidate based on the job description and résumé evidence.'
+          : 'Suggest interview questions for each candidate based on the résumé evidence.',
+      },
+    ] as const;
+  });
   protected visible = computed(() => {
     const query = this.filter().trim().toLowerCase();
     if (!query) return this.documents();
@@ -78,45 +151,72 @@ export class Sidebar {
   });
 
   constructor() {
-    this.api.getTypes().subscribe({
-      next: (types) => this.types.set(types),
-      error: (error) => this.error.set(errorMessage(error)),
-    });
-    this.api.getJobs().subscribe({
-      next: (jobs) => {
-        this.jobs.set(jobs);
-        // The job picked before leaving the page, unless it has since been deleted
-        if (!jobs.some((job) => job.id === this.api.job())) this.api.job.set(null);
-        this.load();
-      },
-      error: (error) => this.error.set(errorMessage(error)),
-    });
+    this.reload();
+  }
+
+  protected reload() {
+    this.error.set('');
+    this.loading.set(true);
+    forkJoin({ types: this.api.getTypes(), jobs: this.api.getJobs() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ types, jobs }) => {
+          this.types.set(types);
+          this.jobs.set(jobs);
+          // The selected job may have been deleted in Admin.
+          if (this.api.job() !== null && !jobs.some(job => job.id === this.api.job())) {
+            this.api.job.set(null);
+            this.api.selected.set([]);
+            this.jobChanged.emit();
+          }
+          this.load();
+        },
+        error: error => this.failed(error),
+      });
+  }
+
+  private failed(error: unknown) {
+    this.loading.set(false);
+    this.error.set(errorMessage(error));
   }
 
   /** Lists the picked job's résumés (every document when no job is picked) and its description. */
-  load() {
+  private load() {
+    this.request?.unsubscribe();
     const id = this.api.job();
+    this.loading.set(true);
     this.job.set(null);
     this.filter.set('');
     this.documents.set([]);
-    this.api.getDocuments(id).subscribe({
-      next: (documents) => { if (this.api.job() === id) this.documents.set(documents); },
-      error: (error) => this.error.set(errorMessage(error)),
+    this.request = forkJoin({
+      documents: this.api.getDocuments(id),
+      job: id === null ? of(null) : this.api.getJob(id),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ documents, job }) => {
+        this.job.set(job);
+        this.documents.set(documents);
+        // A selected résumé may have been unlinked or deleted while visiting Admin.
+        const available = new Set(documents.map(doc => doc.name));
+        this.api.selected.update(names => names.filter(name => available.has(name)));
+        this.loading.set(false);
+      },
+      error: error => this.failed(error),
     });
-    if (id !== null) {
-      this.api.getJob(id).subscribe({
-        next: (job) => { if (this.api.job() === id) this.job.set(job); },
-        error: (error) => this.error.set(errorMessage(error)),
-      });
-    }
   }
 
-  /** The picker's (change). It only changes what is shown and searched, so arrow keys may fire it. */
   pickJob(value: string) {
-    this.api.job.set(value ? Number(value) : null);
+    const id = value ? Number(value) : null;
+    if (this.busy() || id === this.api.job()) return;
+    this.api.job.set(id);
     this.api.selected.set([]); // ticks were for the other job's files
     this.error.set('');
+    this.jobChanged.emit();
     this.load();
+  }
+
+  protected askQuick(question: string) {
+    this.expanded.set(false);
+    this.ask.emit(question);
   }
 
   /** What the model copied from the file, for the line under its name. */
