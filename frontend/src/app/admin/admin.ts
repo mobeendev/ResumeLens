@@ -53,7 +53,7 @@ const NOTICE_MS = 6000;
 @Component({
   imports: [NgTemplateOutlet],
   selector: 'app-admin',
-  styleUrl: './admin.css',
+  styleUrls: ['./admin.css', './workspace.css'],
   templateUrl: './admin.html',
 })
 export class Admin {
@@ -63,6 +63,10 @@ export class Admin {
   protected detailsTitle = detailsTitle;
 
   protected signedIn = signal(false);
+  protected reveal = signal(false);
+  protected checking = signal(false);
+  protected jobFilter = signal('');
+  protected onlyUnlinked = signal(false);
   protected password = signal(''); // typed in the sign-in form
   protected error = signal('');
   protected notice = signal(''); // what the last change did
@@ -92,12 +96,15 @@ export class Admin {
   private panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   /** Each category with its jobs. */
-  protected tree = computed(() =>
-    this.categories().map((category) => ({
-      ...category,
-      list: this.jobs().filter((job) => job.category_id === category.id),
-    })),
-  );
+  protected tree = computed(() => {
+    const query = this.jobFilter().trim().toLowerCase();
+    return this.categories().flatMap(category => {
+      const match = category.name.toLowerCase().includes(query);
+      const list = this.jobs().filter(job => job.category_id === category.id &&
+        (match || job.title.toLowerCase().includes(query)));
+      return match || list.length ? [{ ...category, list }] : [];
+    });
+  });
 
   /** The file being uploaded, '' when idle. */
   protected uploading = computed(() => this.queue().find((item) => item.status === 'uploading')?.name ?? '');
@@ -116,7 +123,10 @@ export class Admin {
 
   /** The documents shown in the job's checklist and in the table, narrowed by their filter. */
   protected linkable = computed(() => this.filtered(this.linkFilter()));
-  protected listed = computed(() => this.filtered(this.documentFilter()));
+  protected listed = computed(() => {
+    const rows = this.filtered(this.documentFilter());
+    return this.onlyUnlinked() ? rows.filter(row => !row.jobs.length) : rows;
+  });
 
   /** Every type and subtype, for the change-type list. */
   protected choices = computed<Choice[]>(() =>
@@ -133,9 +143,13 @@ export class Admin {
   }
 
   signIn(password: string) {
+    if (this.checking() || !password) return;
+    this.checking.set(true);
     this.error.set('');
     this.api.checkAdmin(password).subscribe({
       next: () => {
+        this.checking.set(false);
+        this.reveal.set(false);
         this.api.setAdminPassword(password);
         this.password.set('');
         this.signedIn.set(true);
@@ -145,6 +159,7 @@ export class Admin {
       },
       error: (error) => {
         this.api.setAdminPassword('');
+        this.checking.set(false);
         this.error.set(errorMessage(error));
       },
     });

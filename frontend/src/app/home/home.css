@@ -1,20 +1,40 @@
 :host {
+  --accent: #066860;
+  --accent-soft: #e2f5ef;
+  --ink: #142e34;
+  --ink-soft: #50656b;
+  --rule: #d7e3e2;
+  --paper: #f3f8f7;
+  --rail: clamp(260px, 24vw, 290px);
+  accent-color: var(--accent);
+  color: var(--ink);
+  background: var(--paper);
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: var(--rail) minmax(0, 1fr);
   height: 100vh;
+  height: 100dvh;
 }
 
-/* A chip opened a source: it gets a third column on the right. */
-:host(.previewing) {
-  grid-template-columns: 260px minmax(0, 1fr) minmax(340px, 42%);
+/* Keep enough space for the answer when reading a source beside it. */
+@media (min-width: 1161px) {
+  :host(.previewing) {
+    grid-template-columns: var(--rail) minmax(0, 1fr) 38%;
+  }
 }
 
 @media (max-width: 720px) {
-  :host,
-  :host(.previewing) {
-    grid-template-columns: 1fr; /* the preview covers the screen instead (preview.css) */
+  :host {
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     height: auto;
-    min-height: 100vh;
+    min-height: 100dvh;
+  }
+}
+
+/* Keep the covered controls out of the keyboard tab order. */
+@media (max-width: 1160px) {
+  :host(.previewing) app-chat,
+  :host(.previewing) app-sidebar {
+    visibility: hidden;
   }
 }

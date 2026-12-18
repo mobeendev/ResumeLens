@@ -1,32 +1,40 @@
 <header class="top">
-  <div class="heading">
-    <a class="back" href="/" (click)="back($event)">‹ Back to questions</a>
-    <h1>Admin</h1>
-    <p class="lede">Jobs, the résumés linked to them, and every uploaded document.</p>
-  </div>
+  <a class="back" href="/" (click)="back($event)">← Back to questions</a>
   @if (signedIn()) {
-    <button type="button" class="secondary" (click)="signOutButton()">Sign out</button>
+    <button type="button" class="secondary small" (click)="signOutButton()">Sign out</button>
   }
 </header>
 
 @if (!signedIn()) {
-  <form class="sign-in" (submit)="$event.preventDefault(); signIn(password())">
-    <h2>Sign in</h2>
-    <p class="hint">Changing jobs and documents needs the admin password. Reading needs none.</p>
-    <label for="password">Admin password</label>
-    <input
-      id="password"
-      type="password"
-      autocomplete="current-password"
-      [value]="password()"
-      (input)="password.set($any($event.target).value)"
-    />
-    <button type="submit" class="primary" [disabled]="!password()">Sign in</button>
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
-  </form>
+  <main class="entry">
+    <div class="intro">
+      <span>Document Q&amp;A</span>
+      <h1>Recruitment admin</h1>
+      <p>Manage job openings, organize résumés and keep your document library up to date.</p>
+    </div>
+    <form class="sign-in" (submit)="$event.preventDefault(); signIn(password())">
+      <h2>Admin sign in</h2>
+      <p class="hint">Enter your password to manage jobs and documents.</p>
+      <label for="password">Admin password</label>
+      <div class="secret">
+        <input id="password" [type]="reveal() ? 'text' : 'password'" autocomplete="current-password"
+          [value]="password()" (input)="password.set($any($event.target).value)" />
+        <button type="button" class="link" (click)="reveal.set(!reveal())"
+          [attr.aria-label]="reveal() ? 'Hide password' : 'Show password'">{{ reveal() ? 'Hide' : 'Show' }}</button>
+      </div>
+      <button type="submit" class="primary" [disabled]="!password() || checking()">
+        {{ checking() ? 'Signing in…' : 'Sign in →' }}
+      </button>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+    </form>
+  </main>
 } @else {
+  <div class="intro banner">
+    <span>Document Q&amp;A</span>
+    <h1>Recruitment admin</h1>
+  </div>
   <div class="columns">
     <nav class="tree" aria-label="Categories and jobs">
       <div class="tree-head">
@@ -36,6 +44,10 @@
         }
       </div>
 
+      @if (categories().length) {
+        <input type="search" class="job-search" placeholder="Find a job or category" aria-label="Find a job or category"
+          [value]="jobFilter()" (input)="jobFilter.set($any($event.target).value)" />
+      }
       <div class="tree-body">
         @for (category of tree(); track category.id) {
           <section class="category">
@@ -110,7 +122,7 @@
             </ul>
           </section>
         } @empty {
-          <p class="empty">No categories yet. Add one below, such as IT or Finance, then add its jobs.</p>
+          <p class="empty">{{ categories().length ? 'No matching jobs or categories.' : 'Add your first category below.' }}</p>
         }
       </div>
 
@@ -226,7 +238,7 @@
 
             <div class="list-tools">
               <p class="hint">Or tick résumés already uploaded. A tick links or unlinks at once.</p>
-              @if (documents().length > 5) {
+              @if (documents().length || documentFilter() || onlyUnlinked()) {
                 <input
                   type="search"
                   class="filter"
@@ -263,7 +275,7 @@
         }
       } @else {
         <div class="overview">
-          <h2>Overview</h2>
+          <h2>Workspace overview</h2>
           <dl class="stats">
             <div>
               <dt>Categories</dt>
@@ -278,28 +290,33 @@
               <dd>{{ documents().length }}</dd>
             </div>
             <div [class.attention]="unlinked()">
-              <dt>Linked to no job</dt>
+              <dt>Unlinked files</dt>
               <dd>{{ unlinked() }}</dd>
             </div>
           </dl>
+          @if (!jobs().length) {
           <ol class="steps">
-            <li>Add a category on the left, such as IT or Finance.</li>
+            <li>Add a category below Jobs, such as IT or Finance.</li>
             <li>Add a job to it with <strong>+</strong> and paste its description.</li>
             <li>Upload its résumés, or tick ones already uploaded.</li>
           </ol>
-          <p class="hint">Pick a job on the left to edit it and its résumés.</p>
-          @if (categories().length) {
-            <button type="button" class="primary" (click)="newJob(categories()[0].id)">+ New job</button>
+          } @else {
+            <p class="hint">Select a job to edit its description or manage linked résumés.</p>
           }
+          <button type="button" class="secondary" (click)="library.scrollIntoView()">
+            Go to document library ↓
+          </button>
         </div>
       }
     </section>
   </div>
 
-  <section class="all-documents" aria-labelledby="all-documents">
+  <section #library class="all-documents" aria-labelledby="all-documents">
     <div class="section-head">
-      <h2 id="all-documents">All documents <span class="count">{{ documents().length }}</span></h2>
-      @if (documents().length > 5) {
+      <h2 id="all-documents">Document library <span class="count">{{ documents().length }}</span></h2>
+      @if (documents().length || documentFilter() || onlyUnlinked()) {
+        <label class="unlinked"><input type="checkbox" [checked]="onlyUnlinked()"
+          (change)="onlyUnlinked.set($any($event.target).checked)" /> Unlinked only ({{ unlinked() }})</label>
         <input
           type="search"
           class="filter"

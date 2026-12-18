@@ -3,18 +3,27 @@ details {
   font-size: 13px;
 }
 
+details[open] {
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
 summary {
   width: fit-content;
+  font-weight: 600;
   color: var(--ink-soft);
   cursor: pointer;
 }
 
-summary:hover {
-  color: var(--ink);
+summary:hover, details[open] summary {
+  color: var(--accent);
 }
 
 .summary-stats {
   margin-left: 8px;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 
@@ -28,14 +37,25 @@ q {
   color: var(--ink);
 }
 
+.results {
+  overflow: auto;
+  max-height: 45dvh;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+}
+
 table {
+  min-width: 430px;
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
 
 th {
-  padding: 4px 8px;
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  padding: 8px;
   border-bottom: 1px solid var(--rule);
   font-weight: 600;
   text-align: left;
@@ -52,7 +72,7 @@ th:nth-child(4) {
 }
 
 td {
-  padding: 5px 8px;
+  padding: 8px;
   border-bottom: 1px solid var(--rule);
   vertical-align: top;
 }
@@ -68,9 +88,8 @@ tr.kept {
 .name,
 .snippet {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .name {

@@ -7,14 +7,15 @@
   </summary>
 
   @if (debug().searched; as searched) {
-    <p class="searched">Your follow-up was searched as: <q>{{ searched }}</q></p>
+    <p class="searched">Search query for this follow-up <q>{{ searched }}</q></p>
   }
 
   <p class="note">
-    The search found {{ debug().candidates.length }} chunks. The reranker scored each against the question (higher is
-    more relevant) and the best {{ kept() }} went to the model, merged into one source per page.
+    The model received {{ kept() }} of {{ debug().candidates.length }} passages. Higher scores indicate a closer match.
+    Passages from the same page share a citation.
   </p>
 
+  <div class="results" tabindex="0" role="region" aria-label="Retrieval scores and source excerpts">
   <table>
     <thead>
       <tr>
@@ -44,6 +45,7 @@
       }
     </tbody>
   </table>
+  </div>
 
   @if (stats(); as stats) {
     <div class="stats">

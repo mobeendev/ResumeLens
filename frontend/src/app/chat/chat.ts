@@ -24,12 +24,18 @@ interface Turn {
   others?: number; // asked again about the files an earlier answer didn't read: how many
 }
 
-/** Questions offered while the chat is empty and a job is picked. */
-const STARTERS = [
-  'Who meets all the essential qualifications?',
-  'Compare the candidates in a table: experience, skills and education.',
-  'What is each candidate missing for this job?',
-  'Rank the candidates for this job, with a reason for each.',
+const DOCUMENT_STARTERS = [
+  'Summarize the key points in these documents.',
+  'What skills appear across the résumés?',
+  'Compare the work histories in a table.',
+  'Which certifications are mentioned?',
+];
+
+const JOB_STARTERS = [
+  'Which requirements are supported by each résumé?',
+  'Compare skills and experience in a table.',
+  'Which qualifications need verification?',
+  'Suggest interview questions based on the job description.',
 ];
 
 @Component({
@@ -45,7 +51,8 @@ export class Chat {
   protected turns = signal<Turn[]>([]);
   protected text = signal('');
   protected thinking = signal(false);
-  protected starters = STARTERS;
+  protected documentStarters = DOCUMENT_STARTERS;
+  protected jobStarters = JOB_STARTERS;
   private turnId = 0;
 
   constructor() {

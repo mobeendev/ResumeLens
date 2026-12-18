@@ -74,24 +74,27 @@
     </section>
   } @empty {
     <div class="empty">
-      @if (api.job() === null) {
-        <p class="empty-title">Ask your documents</p>
-        <p class="empty-text">
-          Pick a job on the left to ask about its candidates, for example who meets the essential qualifications.
-          Every answer points to the pages it came from, marked like <mark>[1]</mark>.
-        </p>
-      } @else {
-        <p class="empty-title">Ask about this job's candidates</p>
-        <p class="empty-text">
-          Answers weigh the résumés against the job description and point to the pages they came from, marked like
-          <mark>[1]</mark>. Start with one of these, or type your own:
-        </p>
-        <div class="starters" aria-label="Suggested questions">
-          @for (starter of starters; track starter) {
-            <button type="button" class="followup" (click)="askStarter(starter)">{{ starter }}</button>
-          }
-        </div>
-      }
+      <div class="landscape" aria-hidden="true"></div>
+      <h1 class="empty-title">{{ api.job() === null ? 'Ask your documents' : 'Explore candidate experience' }}</h1>
+      <p class="empty-text">
+        @if (api.job() === null) {
+          Choose a job to focus on its candidates, or search your documents directly.
+        } @else {
+          Compare résumés with the job description and check the supporting evidence.
+        }
+        Open a citation like <mark>[1]</mark> to see the source.
+      </p>
+      <div class="starters" aria-label="Suggested questions">
+        @for (starter of (api.job() === null ? documentStarters : jobStarters); track starter) {
+          <button type="button" class="followup" (click)="askStarter(starter)">
+            {{ starter }}
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+              stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 19 19 5M6 5h13v13"/>
+            </svg>
+          </button>
+        }
+      </div>
     </div>
   }
 </div>
@@ -107,9 +110,9 @@
     id="question"
     type="text"
     autocomplete="off"
-    placeholder="Ask about your documents"
+    [placeholder]="api.job() === null ? 'Ask about your documents' : 'Ask about this job'"
     [value]="text()"
     (input)="text.set($any($event.target).value)"
   />
-  <button type="submit" class="send" [disabled]="thinking() || !text().trim()">Ask</button>
+  <button type="submit" class="send" [disabled]="thinking() || !text().trim()">Ask <span aria-hidden="true">↑</span></button>
 </form>

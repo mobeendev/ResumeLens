@@ -1,4 +1,12 @@
 :host {
+  --ink: #142e34;
+  --accent: #066860;
+  --accent-soft: #e2f5ef;
+  --rule: #d7e3e2;
+  --paper: #f3f8f7;
+  color: var(--ink);
+  background: var(--paper);
+  min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -14,7 +22,7 @@
 .turn,
 .empty,
 .ask {
-  max-width: 70ch;
+  max-width: 720px;
   margin-left: auto;
   margin-right: auto;
 }
@@ -30,9 +38,9 @@
   align-self: flex-end;
   max-width: 85%;
   margin: 0 0 14px;
-  padding: 8px 14px;
+  padding: 11px 17px;
   border-radius: 14px 14px 4px 14px;
-  background: var(--ink);
+  background: #104846;
   color: var(--on-ink);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -241,22 +249,30 @@ mark {
 }
 
 .empty {
-  padding-top: 12vh;
+  padding-block: clamp(8px, 10vh, 112px) 16px;
+  text-align: center;
+}
+
+.landscape {
+  margin: 0 auto 20px;
+  width: 110px;
+  height: 74px;
+  border-radius: 50% 50% 10px 10px / 76% 76% 10px 10px;
+  background: #104846;
 }
 
 .empty-title {
-  margin: 0 0 8px;
-  font-family: var(--reading);
-  font-size: 28px;
+  margin: 0 0 12px;
+  font-size: clamp(28px, 3.6vw, 42px);
   font-weight: 600;
-  line-height: 1.2;
+  letter-spacing: -.045em;
+  line-height: 1.15;
 }
 
 .empty-text {
-  max-width: 46ch;
-  margin: 0;
-  font-family: var(--reading);
-  font-size: 17px;
+  max-width: 52ch;
+  margin: 0 auto;
+  font-size: 16px;
   line-height: 1.6;
   color: var(--ink-soft);
 }
@@ -272,17 +288,20 @@ mark {
   gap: 8px;
   width: calc(100% - 80px); /* the same 40px side gaps as .log */
   margin-bottom: 24px;
-  padding: 6px;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
+  padding: 9px;
+  border: 1px solid #b5cfca;
+  border-radius: 18px;
+  box-shadow: 0 6px 20px #1048460e;
   background: var(--surface);
 }
 
 .ask:focus-within {
+  outline: 3px solid #06686020;
   border-color: var(--accent);
 }
 
 .ask input {
+  font-size: 16px;
   flex: 1;
   min-width: 0;
   padding: 8px 10px;
@@ -292,6 +311,7 @@ mark {
 }
 
 .ask button {
+  white-space: nowrap;
   padding: 8px 14px;
   border-radius: 7px;
   font-weight: 600;
@@ -329,12 +349,37 @@ mark {
   }
 }
 
-/* Starter questions, while the chat is empty and a job is picked */
 .starters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 246px), 1fr));
+  gap: 12px;
+  margin: 32px auto 0;
+  max-width: 640px;
+}
+
+.starters .followup {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 2px 4px #10484605;
+}
+
+.starters svg {
+  flex: none;
+  color: var(--accent);
+}
+
+@media (max-width: 720px), (max-height: 660px) {
+  .empty { padding-top: 8px; }
+  .landscape { width: 72px; height: 48px; margin-bottom: 12px; }
+  .starters { gap: 8px; margin-top: 18px; }
+  .starters .followup { padding: 10px 14px; }
+  .ask button, .ask .send { padding: 8px 10px; }
 }
 
 /* Under a question asked again about the files the answer before it didn't read */

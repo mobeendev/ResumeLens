@@ -59,8 +59,8 @@ a {
 
 .close {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border: none;
   border-radius: 6px;
   background: none;
@@ -69,6 +69,7 @@ a {
   line-height: 1;
 }
 
+.pager button:enabled:hover,
 .close:hover {
   background: var(--accent-soft);
   color: var(--ink);
@@ -79,7 +80,8 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 12px 6px 16px;
+  padding: 10px 12px 10px 16px;
+  background: var(--accent-soft);
   border-bottom: 1px solid var(--rule);
   font-size: 13px;
   color: var(--ink-soft);
@@ -95,11 +97,11 @@ a {
 }
 
 .pager button {
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   border: 1px solid var(--rule);
   border-radius: 6px;
-  background: none;
+  background: var(--surface);
 }
 
 .pager button:disabled {
@@ -109,6 +111,7 @@ a {
 .scroller {
   flex: 1;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 12px;
   background: var(--paper);
 }
@@ -122,7 +125,7 @@ a {
 canvas {
   display: block;
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--rule);
+  box-shadow: 0 0 0 1px var(--rule), 0 4px 12px #142e3410;
 }
 
 /* The highlighter again: multiply keeps the printed text readable under the colour. */
@@ -137,6 +140,7 @@ canvas {
 .passage {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px 24px;
 }
 
@@ -155,12 +159,35 @@ canvas {
   overflow-wrap: anywhere;
 }
 
-/* Phones: the preview covers the screen until it is closed. */
-@media (max-width: 720px) {
+/* Tablets and phones: the preview covers the screen until it is closed. */
+@media (max-width: 1160px) {
   :host {
     position: fixed;
     inset: 0;
     z-index: 10;
     border-left: none;
+  }
+}
+
+@media (max-width: 480px) {
+  header {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .title {
+    flex-basis: 100%;
+  }
+
+  .close {
+    margin-left: auto;
+  }
+
+  .status {
+    flex-wrap: wrap;
+  }
+
+  .pager {
+    margin-left: auto;
   }
 }

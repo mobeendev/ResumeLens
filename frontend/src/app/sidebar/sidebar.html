@@ -1,7 +1,16 @@
-<h1>Document Q&amp;A</h1>
+<header>
+  <h1>
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+      <rect width="34" height="34" rx="10" fill="currentColor"/>
+      <path d="M9 9h16v13H15l-5 4V9m4 5h7m-7 4h4" stroke="white" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>
+    Document Q&amp;A
+  </h1>
+  <a class="admin-link" routerLink="/admin">Admin <span aria-hidden="true">↗</span></a>
+</header>
 
 <label class="job-picker">
-  <span class="label">Job</span>
+  <span class="label">Filter by job</span>
   <select (change)="pickJob($any($event.target).value)">
     <option value="" [selected]="api.job() === null">All documents</option>
     @for (category of categories(); track category.name) {
@@ -26,90 +35,98 @@
   <p class="error" role="alert">{{ error() }}</p>
 }
 
-<h2>{{ api.job() === null ? 'All documents' : 'Résumés for this job' }}</h2>
-@for (group of groups(); track group.label) {
-  <section class="group">
-    <label class="group-head">
-      <input
-        type="checkbox"
-        [checked]="allTicked(group.names)"
-        [indeterminate]="someTicked(group.names)"
-        (change)="tickAll(group.names)"
-      />
-      <span class="group-name">{{ group.label }}</span>
-      <span class="count" [attr.aria-label]="group.names.length + ' files'">{{ group.names.length }}</span>
-    </label>
-    @for (sub of group.subgroups; track sub.subtype) {
-      <div [class.subgroup]="sub.subtype">
-        @if (sub.subtype) {
-          <label class="group-head">
-            <input
-              type="checkbox"
-              [checked]="allTicked(sub.names)"
-              [indeterminate]="someTicked(sub.names)"
-              (change)="tickAll(sub.names)"
-            />
-            <span class="group-name">{{ sub.subtype }}</span>
-            <span class="count" [attr.aria-label]="sub.names.length + ' files'">{{ sub.names.length }}</span>
-          </label>
-        }
-        <ul class="documents">
-          @for (item of sub.rows; track item.document.name) {
-            @let name = item.document.name;
-            <li
-              [class.searching]="isSearched(name)"
-              [class.skipped]="isSkipped(name)"
-              [class.source]="sourceNumbers(name).length"
-              [style.--row]="item.row"
-            >
-              <label class="document">
-                <input type="checkbox" [checked]="isSelected(name)" (change)="toggle(name)" />
-                <span class="text">
-                  @if (person(item.document); as who) {
-                    <!-- A résumé: the person first, their role and the file name under it. -->
-                    <span class="name" [title]="who.name">{{ who.name }}</span>
-                    @if (who.role) {
-                      <span class="role" [title]="who.role">{{ who.role }}</span>
-                    }
-                    <span class="details file-name" [title]="name">{{ name }}</span>
-                  } @else {
-                    <span class="name" [title]="name">{{ name }}</span>
-                    @if (summary(item.document)) {
-                      <span class="details" [title]="detailsTitle(item.document)">{{ summary(item.document) }}</span>
-                    }
-                  }
-                </span>
-              </label>
-              @if (sourceNumbers(name).length) {
-                <span class="marks" [title]="'Sources ' + sourceNumbers(name).join(', ') + ' in the last answer'">
-                  @for (number of sourceNumbers(name); track number) {
-                    <mark>{{ number }}</mark>
-                  }
-                </span>
-              }
-            </li>
+<button class="disclosure" type="button" aria-controls="library" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+  {{ expanded() ? 'Hide' : 'Show' }} documents ({{ documents().length }})
+  <span>{{ api.selected().length ? api.selected().length + ' selected' : 'Search all' }}</span>
+</button>
+<div id="library" [class.expanded]="expanded()">
+  <h2>{{ api.job() === null ? 'Documents' : 'Job résumés' }} <span class="count">{{ documents().length }}</span></h2>
+  @if (documents().length) {
+    <input type="search" aria-label="Filter files by name, role or type" placeholder="Find a file, person or role"
+      [value]="filter()" (input)="filter.set($any($event.target).value)" />
+    <div class="scope">
+      @if (api.selected().length) {
+        <span>{{ api.selected().length }} selected</span>
+        <button type="button" (click)="api.selected.set([])">Clear selection</button>
+      } @else {
+        Search all files or select specific ones.
+      }
+    </div>
+  }
+  @for (group of groups(); track group.label) {
+    <section class="group">
+      <label class="group-head">
+        <input
+          type="checkbox"
+          [checked]="allTicked(group.names)"
+          [indeterminate]="someTicked(group.names)"
+          (change)="tickAll(group.names)"
+        />
+        <span class="group-name">{{ group.label }}</span>
+        <span class="count" [attr.aria-label]="group.names.length + ' files'">{{ group.names.length }}</span>
+      </label>
+      @for (sub of group.subgroups; track sub.subtype) {
+        <div [class.subgroup]="sub.subtype">
+          @if (sub.subtype) {
+            <label class="group-head">
+              <input
+                type="checkbox"
+                [checked]="allTicked(sub.names)"
+                [indeterminate]="someTicked(sub.names)"
+                (change)="tickAll(sub.names)"
+              />
+              <span class="group-name">{{ sub.subtype }}</span>
+              <span class="count" [attr.aria-label]="sub.names.length + ' files'">{{ sub.names.length }}</span>
+            </label>
           }
-        </ul>
-      </div>
-    }
-  </section>
-} @empty {
-  <p class="empty">
-    {{ api.job() === null ? 'No documents yet.' : 'No résumés are linked to this job yet.' }}
-    <a routerLink="/admin">Add them on the admin page.</a>
-  </p>
-}
-
-@if (documents().length) {
-  <p class="scope">
-    @if (api.selected().length) {
-      Questions search the {{ api.selected().length }} ticked
-      {{ api.selected().length === 1 ? 'document' : 'documents' }}.
+          <ul class="documents">
+            @for (item of sub.rows; track item.document.name) {
+              @let name = item.document.name;
+              <li
+                [class.searching]="isSearched(name)"
+                [class.skipped]="isSkipped(name)"
+                [class.source]="sourceNumbers(name).length"
+                [style.--row]="item.row"
+              >
+                <label class="document">
+                  <input type="checkbox" [checked]="isSelected(name)" (change)="toggle(name)" />
+                  <span class="text">
+                    @if (person(item.document); as who) {
+                      <!-- A résumé: the person first, their role and the file name under it. -->
+                      <span class="name" [title]="who.name">{{ who.name }}</span>
+                      @if (who.role) {
+                        <span class="role" [title]="who.role">{{ who.role }}</span>
+                      }
+                      <span class="details file-name" [title]="name">{{ name }}</span>
+                    } @else {
+                      <span class="name" [title]="name">{{ name }}</span>
+                      @if (summary(item.document)) {
+                        <span class="details" [title]="detailsTitle(item.document)">{{ summary(item.document) }}</span>
+                      }
+                    }
+                  </span>
+                </label>
+                @if (sourceNumbers(name).length) {
+                  <span class="marks" [title]="'Sources ' + sourceNumbers(name).join(', ') + ' in the last answer'">
+                    @for (number of sourceNumbers(name); track number) {
+                      <mark>{{ number }}</mark>
+                    }
+                  </span>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </section>
+  } @empty {
+    @if (filter()) {
+      <p class="empty">No matching files.</p>
     } @else {
-      Questions search {{ api.job() === null ? 'every document' : "this job's résumés, with its description" }}.
-      Tick some, or a whole type, to narrow the search.
+      <p class="empty">
+        {{ api.job() === null ? 'No documents yet.' : 'No résumés are linked to this job yet.' }}
+        <a routerLink="/admin">Add them on the admin page.</a>
+      </p>
     }
-  </p>
-}
-
-<a class="admin-link" routerLink="/admin">Admin: jobs and uploads</a>
+  }
+</div>

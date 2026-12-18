@@ -35,6 +35,15 @@ export class Sidebar {
   protected jobs = signal<Job[]>([]);
   protected job = signal<JobDetail | null>(null); // the picked job, with its description
   protected error = signal('');
+  protected expanded = signal(false);
+  protected filter = signal('');
+  protected visible = computed(() => {
+    const query = this.filter().trim().toLowerCase();
+    if (!query) return this.documents();
+    return this.documents().filter(doc =>
+      [doc.name, doc.type, doc.subtype, ...Object.values(doc.details)].join(' ').toLowerCase().includes(query),
+    );
+  });
 
   /** The jobs under their category names, for the picker's groups. */
   protected categories = computed(() => {
@@ -56,7 +65,7 @@ export class Sidebar {
     const subtypeOf = (d: DocumentInfo) => (d.subtype && types[d.type!]?.includes(d.subtype) ? d.subtype : null);
     let row = 0;
     return [...Object.keys(types), null].flatMap((type) => {
-      const inType = this.documents().filter((d) => typeOf(d) === type);
+      const inType = this.visible().filter((d) => typeOf(d) === type);
       if (!inType.length) return [];
       const subgroups = [null, ...(type ? types[type] : [])].flatMap((subtype) => {
         const documents = inType.filter((d) => subtypeOf(d) === subtype);
@@ -88,13 +97,15 @@ export class Sidebar {
   load() {
     const id = this.api.job();
     this.job.set(null);
+    this.filter.set('');
+    this.documents.set([]);
     this.api.getDocuments(id).subscribe({
-      next: (documents) => this.documents.set(documents),
+      next: (documents) => { if (this.api.job() === id) this.documents.set(documents); },
       error: (error) => this.error.set(errorMessage(error)),
     });
     if (id !== null) {
       this.api.getJob(id).subscribe({
-        next: (job) => this.job.set(job),
+        next: (job) => { if (this.api.job() === id) this.job.set(job); },
         error: (error) => this.error.set(errorMessage(error)),
       });
     }
