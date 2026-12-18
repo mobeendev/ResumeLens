@@ -34,6 +34,6 @@ chmod +x run.command
 1. Open `backend/.env` in a text editor. In Finder, press **Command + Shift + .** to show hidden files. If the file is missing, copy `backend/.env.example` to `backend/.env`.
 2. Set `OPENAI_API_KEY` to your OpenAI API key. Keep the generated `ADMIN_PASSWORD` or choose your own password. Save the file and keep it private.
 3. Double-click **run.command** in Finder, or run `./run.command` from the project folder in Terminal. Leave the Terminal window open. The launcher starts Docker Desktop if needed, waits for Qdrant and the API, then starts Angular. The first launch may take several minutes while search models download.
-4. Open [Document Q&A](http://localhost:4200/) or [Admin](http://localhost:4200/admin). Sign in to Admin with the value of `ADMIN_PASSWORD`.
+4. Open [ResumeLens](http://127.0.0.1:4200/) or [Admin](http://127.0.0.1:4200/admin). Sign in to Admin with the value of `ADMIN_PASSWORD`.
 
 Press **Control + C** in the launcher window to stop the frontend and backend it started. Qdrant keeps running. To stop it separately, run `docker compose stop qdrant` from the project folder.

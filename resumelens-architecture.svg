@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 1280 1280" role="img" aria-labelledby="title description">
+  <title id="title">Where ResumeLens uses RAG</title>
+  <desc id="description">Angular sends requests to FastAPI. Admin uploads are classified and indexed. Chat either scans whole résumés for explicit skill lists locally or uses hybrid search, reranking and OpenAI to stream a cited answer. Admin matching checks quotes and scores requirements. Files, SQLite and Qdrant hold the local data.</desc>
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #152e53 }
+      .headline { font-size: 34px; font-weight: 700; letter-spacing: -1px }
+      .label, .label text { font-size: 15px; font-weight: 700; letter-spacing: 1.5px; fill: #2056bd }
+      .heading { font-size: 21px; font-weight: 700; letter-spacing: -.3px }
+      .body { font-size: 18px; fill: #465d7d }
+      .code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 16px; fill: #345482 }
+      .blue { fill: #2056bd }
+      .white { fill: white }
+      .line { fill: none; stroke: #9ab8ec; stroke-width: 2 }
+      .icon { fill: none; stroke: #2762db; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+    </style>
+    <g id="arr" fill="none" stroke="#5485d9" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M0 0h28m-8-8 8 8-8 8"/>
+    </g>
+    <g id="lane">
+      <rect x="36" width="1208" height="126" rx="17" fill="#fff" stroke="#d5e3f7"/>
+      <path d="M290 15v96" stroke="#d5e3f7" stroke-width="1.5"/>
+      <use href="#arr" x="548" y="63"/>
+      <use href="#arr" x="908" y="63"/>
+    </g>
+  </defs>
+  <rect width="1280" height="1280" fill="#f5f9ff"/>
+  <rect x="36" y="28" width="52" height="52" rx="15" fill="#2563eb"/>
+  <g fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round">
+    <circle cx="59" cy="51" r="12.5"/><path d="m68 60 9 9M54 48h10M54 54h6"/>
+  </g>
+  <text x="105" y="65" class="headline">Where Resume<tspan class="blue">Lens</tspan> uses RAG</text>
+  <text x="1240" y="60" text-anchor="end" class="label">RÉSUMÉ SEARCH AND COMPARISON</text>
+
+  <!-- Request and response boundary -->
+  <rect x="36" y="104" width="340" height="97" rx="16" fill="#e4efff"/>
+  <path class="icon" d="M61 136h32v24H61zM61 143h32M70 160v7m14-7v7m-18 0h22"/>
+  <text x="110" y="144" class="heading">Angular · 4200</text>
+  <text x="110" y="172" class="body">Recruiter chat and admin</text>
+  <use href="#arr" x="398" y="144"/>
+  <use href="#arr" transform="translate(426 162) rotate(180)"/>
+  <rect x="448" y="104" width="384" height="97" rx="16" fill="#2056bd"/>
+  <text x="640" y="144" text-anchor="middle" class="heading white">FastAPI · 8000</text>
+  <text x="640" y="172" text-anchor="middle" class="body white">Routes requests and applies filters</text>
+  <use href="#arr" x="854" y="144"/>
+  <use href="#arr" transform="translate(882 162) rotate(180)"/>
+  <rect x="904" y="104" width="340" height="97" rx="16" fill="#fff" stroke="#94b3e9" stroke-width="2" stroke-dasharray="7 5"/>
+  <path class="icon" d="M933 160a9 9 0 0 1-1-18 12 12 0 0 1 23 3 8 8 0 0 1-1 16h-21"/>
+  <text x="976" y="144" class="heading">OpenAI · external</text>
+  <text x="976" y="172" class="body">Model calls when needed</text>
+  <!-- The RAG request path is separate from the indexing and verification paths. -->
+  <rect x="36" y="226" width="1208" height="401" rx="20" fill="#e3efff" stroke="#9bbdf7"/>
+  <rect x="60" y="253" width="202" height="34" rx="17" fill="#2056bd"/>
+  <text x="161" y="276" text-anchor="middle" class="label white">CHAT USES RAG</text>
+  <text x="278" y="279" font-size="27" font-weight="700">Retrieval-augmented generation</text>
+  <text x="1214" y="277" text-anchor="end" class="code">POST /api/ask</text>
+  <text x="62" y="327" class="heading">“Which projects show experience deploying services with Docker?”</text>
+  <g transform="translate(60 353)">
+    <rect width="354" height="182" rx="15" fill="white"/>
+    <circle cx="40" cy="40" r="18" fill="#2563eb"/>
+    <text x="40" y="47" text-anchor="middle" class="heading white">1</text>
+    <text x="72" y="48" font-size="24" font-weight="700" class="blue">Retrieve</text>
+    <text x="23" y="86" class="body">OpenAI embeds the question.</text>
+    <text x="23" y="112" class="body">Qdrant combines vector and</text>
+    <text x="23" y="138" class="body">keyword search. A local model</text>
+    <text x="23" y="164" class="body">reranks up to 20 passages.</text>
+    <use href="#arr" x="361" y="90"/>
+  </g>
+  <g transform="translate(463 353)">
+    <rect width="354" height="182" rx="15" fill="white"/>
+    <circle cx="40" cy="40" r="18" fill="#2563eb"/>
+    <text x="40" y="47" text-anchor="middle" class="heading white">2</text>
+    <text x="72" y="48" font-size="24" font-weight="700" class="blue">Augment</text>
+    <text x="23" y="86" class="body">FastAPI groups the best matches</text>
+    <text x="23" y="112" class="body">by file and page. It adds numbered</text>
+    <text x="23" y="138" class="body">sources and job context to the</text>
+    <text x="23" y="164" class="body">question sent to OpenAI.</text>
+    <use href="#arr" x="361" y="90"/>
+  </g>
+  <g transform="translate(866 353)">
+    <rect width="354" height="182" rx="15" fill="white"/>
+    <circle cx="40" cy="40" r="18" fill="#2563eb"/>
+    <text x="40" y="47" text-anchor="middle" class="heading white">3</text>
+    <text x="72" y="48" font-size="24" font-weight="700" class="blue">Generate</text>
+    <text x="23" y="86" class="body">OpenAI writes an answer from</text>
+    <text x="23" y="112" class="body">the supplied evidence. FastAPI</text>
+    <text x="23" y="138" class="body">streams the reply and citations</text>
+    <text x="23" y="164" class="body">back to Angular.</text>
+  </g>
+  <rect x="60" y="557" width="42" height="42" rx="11" fill="#fff"/>
+  <text x="81" y="585" text-anchor="middle" class="heading blue">[1]</text>
+  <text x="118" y="585" font-size="20" font-weight="600">Select a citation to inspect the passage and, for PDFs, open the original page.</text>
+  <g class="label">
+    <text x="56" y="672">OTHER WORKFLOWS</text>
+    <text x="312" y="672">INPUT</text>
+    <text x="600" y="672">PROCESSING</text>
+    <text x="964" y="672">RESULT</text>
+  </g>
+
+  <g transform="translate(0 690)">
+    <use href="#lane"/>
+    <text x="56" y="35" class="label">PREPARES FOR RAG</text>
+    <text x="56" y="64" class="heading">Upload a résumé</text>
+    <text x="56" y="94" class="code">POST /api/upload</text>
+    <text x="312" y="40" class="heading">Read the file</text>
+    <text x="312" y="69" class="body">Extract text and split</text>
+    <text x="312" y="94" class="body">it into overlapping chunks.</text>
+    <text x="600" y="40" class="heading">Build the search index</text>
+    <text x="600" y="69" class="body">OpenAI classifies and embeds.</text>
+    <text x="600" y="94" class="body">Local BM25 adds keyword vectors.</text>
+    <text x="964" y="40" class="heading">Searchable résumé</text>
+    <text x="964" y="69" class="body">Save the original, index</text>
+    <text x="964" y="94" class="body">and optional job link.</text>
+  </g>
+  <g transform="translate(0 828)">
+    <use href="#lane"/>
+    <text x="56" y="35" class="label">LOCAL · NO RAG</text>
+    <text x="56" y="64" class="heading">Check named skills</text>
+    <text x="56" y="94" class="code">POST /api/ask</text>
+    <text x="312" y="40" class="heading">Explicit skill list</text>
+    <text x="312" y="69" class="body">“Who mentions Git,</text>
+    <text x="312" y="94" class="body">APIs and Docker?”</text>
+    <text x="600" y="40" class="heading">Scan every selected résumé</text>
+    <text x="600" y="69" class="body">Check all readable pages locally.</text>
+    <text x="600" y="94" class="body">Keep each skill’s exact passage.</text>
+    <text x="964" y="40" class="heading">Skill comparison</text>
+    <text x="964" y="69" class="body">Select a skill to see its</text>
+    <text x="964" y="94" class="body">supporting passage.</text>
+  </g>
+  <g transform="translate(0 966)">
+    <use href="#lane"/>
+    <text x="56" y="35" class="label">AI REVIEW · NO RAG</text>
+    <text x="56" y="64" class="heading">Match candidates</text>
+    <text x="56" y="94" class="code">POST …/{job_id}/match</text>
+    <text x="312" y="40" class="heading">Role criteria</text>
+    <text x="312" y="69" class="body">Use the job description,</text>
+    <text x="312" y="94" class="body">linked files and weights.</text>
+    <text x="600" y="40" class="heading">Verify the evidence</text>
+    <text x="600" y="69" class="body">OpenAI assesses each résumé.</text>
+    <text x="600" y="94" class="body">Python checks quotes and skills.</text>
+    <text x="964" y="40" class="heading">Weighted comparison</text>
+    <text x="964" y="69" class="body">Review scores, gaps and</text>
+    <text x="964" y="94" class="body">supporting quotes.</text>
+  </g>
+
+  <text x="56" y="1140" class="label">LOCAL STORAGE</text>
+  <path d="M224 1135h1018" stroke="#c7d9f4" stroke-width="1.5"/>
+  <g transform="translate(36 1159)">
+    <rect width="1208" height="82" fill="#e4efff" rx="16"/>
+    <path d="M376 16v50m418-50v50" stroke="#bbd1f3" stroke-width="1.5"/>
+    <path class="icon" d="M24 28h12l5 6h15v22H24zM24 38h32"/>
+    <text x="72" y="34" class="heading">Original files</text>
+    <text x="72" y="60" class="code">backend/uploads/</text>
+    <g class="icon" transform="translate(400 26)">
+      <ellipse cx="16" cy="6" rx="15" ry="6"/>
+      <path d="M1 6v21c0 8 30 8 30 0V6M1 16c0 8 30 8 30 0"/>
+    </g>
+    <text x="450" y="34" class="heading">SQLite · app.db</text>
+    <text x="450" y="60" class="body">Jobs, categories and file links</text>
+    <path class="icon" d="M818 34l16-8 16 8-16 8zM818 42l16 8 16-8m-32 8 16 8 16-8"/>
+    <text x="868" y="34" class="heading">Qdrant · 6333</text>
+    <text x="868" y="60" class="body">Chunks, vectors and metadata</text>
+  </g>
+</svg>
