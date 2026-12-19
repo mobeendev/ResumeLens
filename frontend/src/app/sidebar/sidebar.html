@@ -48,7 +48,7 @@
             <circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" />
           </svg>
           <input #search type="search" placeholder="Find a file, person or role"
-            aria-label="Filter files by name, role or type" [value]="filter()" (input)="filter.set(search.value)" />
+            aria-label="Filter by file, person or role" [value]="filter()" (input)="filter.set(search.value)" />
         </div>
         <div class="hint">
           @if (selected) {
@@ -62,55 +62,45 @@
         </div>
       }
       <div class="results">
-        @for (group of groups(); track group.label) {
+        @if (visibleNames().length) {
           <label class="group">
-            {{ groups().length === 1 ? (filter().trim() ? 'Select all shown' : 'Select all') : group.label }}
-            <input type="checkbox" [checked]="allTicked(group.names)" [indeterminate]="someTicked(group.names)"
-              [disabled]="busy()" (change)="tickAll(group.names)" />
+            {{ filter().trim() ? 'Select all shown' : 'Select all' }}
+            <input type="checkbox" [checked]="allTicked(visibleNames())" [indeterminate]="someTicked(visibleNames())"
+              [disabled]="busy()" (change)="tickAll(visibleNames())" />
           </label>
-          @for (sub of group.subgroups; track sub.subtype) {
-            @if (sub.subtype && group.subgroups.length > 1) {
-              <label class="group subgroup">
-                {{ sub.subtype }}
-                <input type="checkbox" [checked]="allTicked(sub.names)" [indeterminate]="someTicked(sub.names)"
-                  [disabled]="busy()" (change)="tickAll(sub.names)" />
-              </label>
-            }
-            <ul>
-              @for (item of sub.rows; track item.document.name) {
-                @let doc = item.document;
-                @let who = person(doc);
-                @let label = who?.name || doc.name;
-                @let marks = sourceNumbers(doc.name);
-                <li [class.searching]="isSearched(doc.name)" [class.skipped]="isSkipped(doc.name)"
-                    [class.source]="marks.length" [style.--row]="item.row">
-                  <label class="entry" [title]="doc.name + (who?.role ? ' · ' + who?.role : '')">
-                    <span class="avatar" [class.sky]="item.row % 3 === 1" [class.indigo]="item.row % 3 === 2" aria-hidden="true">
-                      @if (who) { {{ initials(label) }} } @else { <match-icon name="file" [size]="16" /> }
-                    </span>
-                    <span class="copy">
-                      <span class="name">
-                        {{ label }}
-                        @if (marks.length) {
-                          <span class="marks"><span class="visually-hidden">Sources</span>
-                            @for (number of marks; track number) { <mark>{{ number }}</mark> }
-                          </span>
-                        }
-                      </span>
-                      @if (who) {
-                        @if (who.role) { <span class="detail">{{ who.role }}</span> }
-                        <span class="file" [class.duplicate]="duplicateNames().has(label)">{{ doc.name }}</span>
-                      } @else if (summary(doc)) {
-                        <span class="detail" [title]="detailsTitle(doc)">{{ summary(doc) }}</span>
+          <ul>
+            @for (doc of visible(); track doc.name; let row = $index) {
+              @let who = person(doc);
+              @let label = who?.name || doc.name;
+              @let marks = sourceNumbers(doc.name);
+              <li [class.searching]="isSearched(doc.name)" [class.skipped]="isSkipped(doc.name)"
+                  [class.source]="marks.length" [style.--row]="row">
+                <label class="entry" [title]="doc.name + (who?.role ? ' · ' + who?.role : '')">
+                  <span class="avatar" [class.sky]="row % 3 === 1" [class.indigo]="row % 3 === 2" aria-hidden="true">
+                    @if (who) { {{ initials(label) }} } @else { <match-icon name="file" [size]="16" /> }
+                  </span>
+                  <span class="copy">
+                    <span class="name">
+                      {{ label }}
+                      @if (marks.length) {
+                        <span class="marks"><span class="visually-hidden">Sources</span>
+                          @for (number of marks; track number) { <mark>{{ number }}</mark> }
+                        </span>
                       }
                     </span>
-                    <input type="checkbox" [checked]="isSelected(doc.name)" [disabled]="busy()" (change)="toggle(doc.name)" />
-                  </label>
-                </li>
-              }
-            </ul>
-          }
-        } @empty {
+                    @if (who) {
+                      @if (who.role) { <span class="detail">{{ who.role }}</span> }
+                      <span class="file" [class.duplicate]="duplicateNames().has(label)">{{ doc.name }}</span>
+                    } @else if (summary(doc)) {
+                      <span class="detail" [title]="detailsTitle(doc)">{{ summary(doc) }}</span>
+                    }
+                  </span>
+                  <input type="checkbox" [checked]="isSelected(doc.name)" [disabled]="busy()" (change)="toggle(doc.name)" />
+                </label>
+              </li>
+            }
+          </ul>
+        } @else {
           @if (filter().trim()) {
             <p>No matches. Try a shorter name or clear the filter.</p>
           } @else if (api.job() === null) {

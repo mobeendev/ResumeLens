@@ -3,17 +3,30 @@ import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import rag
 from qdrant_client import models
 
 with patch.dict(sys.modules), patch.dict(vars(rag)):
-    for module in ("jobs", "store", "classify"):
+    for module in ("jobs", "store"):
         stub = Mock()
         setattr(rag, module, stub)
         sys.modules[f"rag.{module}"] = stub
-    from rag import documents
+    with patch("langchain_openai.ChatOpenAI"):
+        from rag import documents, profile
+
+
+class ProfileTests(unittest.TestCase):
+    def test_extracts_only_supported_candidate_labels(self):
+        with patch.object(profile, "llm") as llm:
+            llm.invoke.return_value = {"person": "Alex  Rivera", "current_job": "Software Engineer"}
+            self.assertEqual(profile.extract_profile("ALEX RIVERA\nSoftware\nEngineer"), {
+                "person": "Alex Rivera", "current job": "Software Engineer",
+            })
+            llm.invoke.return_value = {"person": "", "current_job": "Invented job"}
+            self.assertEqual(profile.extract_profile("Git and Docker"), {})
 
 
 class ReplacementTests(unittest.TestCase):
@@ -23,16 +36,16 @@ class ReplacementTests(unittest.TestCase):
         self.path.write_bytes(b"original")
         self.enterContext(patch.multiple(
             documents, UPLOAD_DIR=folder, jobs=Mock(), vector_store=Mock(), client=Mock(),
-            classify=Mock(return_value={"type": "Resume"}), source_filter=Mock(return_value=models.Filter())
+            extract_profile=Mock(return_value={"person": "Alex"}), source_filter=Mock(return_value=models.Filter())
         ))
 
     def upload(self, data=b"new"):
-        documents.add_document(self.path.name, data, job=1)
+        return documents.add_document(self.path.name, data, job=1)
 
-    def test_empty_and_classification_failure(self):
+    def test_empty_and_profile_failure(self):
         with self.assertRaises(ValueError):
             self.upload(b"")
-        documents.classify.side_effect = RuntimeError()
+        documents.extract_profile.side_effect = RuntimeError()
         with self.assertRaises(RuntimeError):
             self.upload()
         documents.client.delete.assert_not_called()
@@ -61,10 +74,26 @@ class ReplacementTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
 
     def test_success_keeps_new_points(self):
-        self.upload()
+        self.assertEqual(self.upload(), {
+            "name": self.path.name, "chunks": 1, "type": "Resume", "details": {"person": "Alex"},
+        })
         self.assertEqual(self.path.read_bytes(), b"new")
         documents.jobs.register_document.assert_called_once_with(self.path.name, 1)
         documents.jobs.forget_document.assert_not_called()
         ids = documents.vector_store.add_documents.call_args.kwargs["ids"]
         stale = documents.client.delete.call_args.kwargs["points_selector"]
         self.assertEqual(stale.must_not[0].has_id, ids)
+
+    def test_legacy_files_keep_identity_and_links_without_old_labels(self):
+        documents.jobs.document_ids.return_value = {self.path.name: 37}
+        links = [{"id": 1, "title": "Developer"}]
+        documents.jobs.jobs_by_document.return_value = {self.path.name: links}
+        for kind, expected, details in (("Resume", "Resume", {"person": "Alex"}), ("Policy", None, {})):
+            metadata = {"type": kind, "subtype": "obsolete", "suggested": "old",
+                        "details": {"person": "Alex", "title": "legacy"}}
+            documents.client.scroll.return_value = ([SimpleNamespace(payload={"metadata": metadata})], None)
+            self.assertEqual(documents.list_documents(), [{
+                "name": self.path.name, "id": 37, "jobs": links, "type": expected, "details": details,
+            }])
+        documents.client.set_payload.assert_not_called()
+        documents.vector_store.add_documents.assert_not_called()

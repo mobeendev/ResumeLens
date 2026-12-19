@@ -14,7 +14,7 @@ ResumeLens helps recruiters search résumés, check skills and compare candidate
 | --- | --- | --- |
 | Ask *“What did Alex build with Docker?”* in chat | **Yes** | [Hybrid search](backend/rag/store.py) finds relevant passages. [Chat](backend/rag/chat.py) gives the best evidence to OpenAI and streams a cited answer. |
 | Ask *“Who mentions Git, APIs and Docker?”* | **No** for supported checklists | [Local skill lookup](backend/rag/skill_query.py) checks every readable résumé in scope, including files a ranked search might miss. |
-| Upload a résumé | **Prepares the index** | [Document processing](backend/rag/documents.py) extracts text, classifies the file and stores searchable passages and vectors in Qdrant. |
+| Upload a résumé | **Prepares the index** | [Document processing](backend/rag/documents.py) extracts text, identifies the candidate’s name and current role when available, and stores searchable passages and vectors in Qdrant. |
 | Run AI matching or a comparison in Admin | **No** | [Matching](backend/rag/matching.py) assesses linked résumés directly against job requirements. Python verifies quotes and calculates weighted scores. |
 
 A citation can appear in either chat workflow. Expand **Why this answer** to tell them apart. RAG displays search ranks and reranker scores. A local scan displays **Checked locally** and the files it read.
@@ -151,11 +151,13 @@ Press **Ctrl+C** in the launcher or server windows to stop development servers. 
    ```
 
 4. In [Chat](http://localhost:4200/), select *Software Engineer* and ask *“Who mentions Git, APIs and Docker?”* Select the API cell to verify the Web API passage. Then ask *“What did Alex build with Docker?”* to try RAG. Select the citation and check it against the last line of `alex.txt`.
-5. Add another résumé to compare candidates in [Matching](http://localhost:4200/admin/matching). Use [Documents](http://localhost:4200/admin/documents) to manage uploads and review classifications.
+5. Add another résumé to compare candidates in [Matching](http://localhost:4200/admin/matching). Use [Documents](http://localhost:4200/admin/documents) to manage uploads and check job links.
 
 Uploads support PDF, DOCX, UTF-8 TXT and Markdown (`.md`) up to 20 MB per file. Run OCR on scanned PDFs first. With no candidate boxes checked, chat searches all files in the selected scope.
 
 ## Admin workspace
+
+**Upgrading an existing library** — Files indexed before candidate profiles were added remain searchable in chat. If a résumé is missing from Candidates, upload the original again under the same filename in Documents and choose **Replace**. This refreshes its profile and search index, preserves job links and clears any previous shortlist star for that file. Profile extraction and embeddings use OpenAI credits.
 
 [Dashboard](http://localhost:4200/admin/dashboard) shows counts from your library. Choose a job on the chart to edit it, or select the linked or unlinked document count to open a filtered list. Use **⌘ K** on macOS or **Ctrl K** on Windows and Linux to find candidates, jobs or pages.
 
@@ -166,7 +168,7 @@ Uploads support PDF, DOCX, UTF-8 TXT and Markdown (`.md`) up to 20 MB per file. 
 
 ## Data and privacy
 
-Use synthetic or authorized files. Uploads send text to OpenAI for classification and embeddings. For RAG, OpenAI receives the search text for embedding. Chat requests can include recent conversation, the job catalogue with linked filenames, the selected job description and retrieved passages. Job and file filters limit résumé retrieval. They do not hide the catalogue from the model. Admin matching can send full résumé text. OpenAI API usage can incur charges.
+Use synthetic or authorized files. Uploads send text to OpenAI for candidate profile extraction and embeddings. For RAG, OpenAI receives the search text for embedding. Chat requests can include recent conversation, the job catalogue with linked filenames, the selected job description and retrieved passages. Job and file filters limit résumé retrieval. They do not hide the catalogue from the model. Admin matching can send full résumé text. OpenAI API usage can incur charges.
 
 The [admin password](backend/main.py) protects changes and matching. Anyone with access to the running app can ask questions, read jobs and download files. Keep this demo on a trusted machine. Keep `backend/.env`, original files in `backend/uploads/`, the SQLite job database in `backend/app.db` and the [Qdrant volume](docker-compose.yml) private.
 
@@ -191,7 +193,6 @@ Pop-Location
 Run the [chat](frontend/tests/chat.test.mjs) and [admin](frontend/tests/admin.test.mjs) regression tests and production build from the repository root. In PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-npm --prefix frontend run test:chat
-npm --prefix frontend run test:admin
+npm --prefix frontend test
 npm --prefix frontend run build
 ```

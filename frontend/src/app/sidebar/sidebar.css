@@ -131,7 +131,6 @@ details p { margin-top: 4px; }
   color: var(--ink-soft);
   font-size: 12px;
 }
-.subgroup { border-top: 1px solid var(--rule); }
 input[type=checkbox] {
   margin: 0 0 0 auto;
   width: 16px;

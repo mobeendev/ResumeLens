@@ -5,7 +5,7 @@ import { forkJoin, of, Subscription } from 'rxjs';
 
 import { Api, detailsTitle, documentSummary, errorMessage, person } from '../api';
 import { initials, MatchIcon } from '../matching/match-icon';
-import { DocumentInfo, DocumentTypes, Job, JobDetail } from '../models';
+import { DocumentInfo, Job, JobDetail } from '../models';
 
 /** Only suggest the backend's all-skills lookup for an explicit, unambiguous list. */
 function skillPrompt(description: string): string | null {
@@ -23,22 +23,9 @@ function skillPrompt(description: string): string | null {
   return `Who mentions ${terms.slice(0, -1).join(', ')} and ${terms.at(-1)}?`;
 }
 
-/** A row of the list: the file, and its place in the whole list (staggers the search sweep). */
-interface Row {
-  document: DocumentInfo;
-  row: number;
-}
-
-/** A type's files, split by subtype (subtype null: files with no subtype, listed first). */
-interface Group {
-  label: string; // the type, or "Not classified"
-  names: string[];
-  subgroups: { subtype: string | null; names: string[]; rows: Row[] }[];
-}
-
 /**
  * The main page's left column: pick a job, read its description, tick résumés to narrow the
- * search. Uploading, deleting and changing types are on the admin page.
+ * search. Upload and delete files in Admin.
  */
 @Component({
   imports: [RouterLink, MatchIcon],
@@ -61,7 +48,6 @@ export class Sidebar {
   private destroyRef = inject(DestroyRef);
   private request?: Subscription;
 
-  protected types = signal<DocumentTypes>({});
   protected jobs = signal<Job[]>([]);
   protected error = signal('');
   protected expanded = signal(false);
@@ -114,7 +100,7 @@ export class Sidebar {
     const query = this.filter().trim().toLowerCase();
     if (!query) return this.documents();
     return this.documents().filter(doc =>
-      [doc.name, doc.type, doc.subtype, ...Object.values(doc.details)].join(' ').toLowerCase().includes(query),
+      [doc.name, ...Object.values(doc.details)].join(' ').toLowerCase().includes(query),
     );
   });
 
@@ -127,28 +113,7 @@ export class Sidebar {
     return [...byCategory].map(([name, jobs]) => ({ name, jobs }));
   });
 
-  /**
-   * The files grouped by type, in the backend's order, then by subtype. Files with no type,
-   * or a type or subtype that has since been removed from the list, go under "Not classified"
-   * or straight under their type.
-   */
-  protected groups = computed<Group[]>(() => {
-    const types = this.types();
-    const typeOf = (d: DocumentInfo) => (d.type && d.type in types ? d.type : null);
-    const subtypeOf = (d: DocumentInfo) => (d.subtype && types[d.type!]?.includes(d.subtype) ? d.subtype : null);
-    let row = 0;
-    return [...Object.keys(types), null].flatMap((type) => {
-      const inType = this.visible().filter((d) => typeOf(d) === type);
-      if (!inType.length) return [];
-      const subgroups = [null, ...(type ? types[type] : [])].flatMap((subtype) => {
-        const documents = inType.filter((d) => subtypeOf(d) === subtype);
-        if (!documents.length) return [];
-        const rows = documents.map((document) => ({ document, row: row++ }));
-        return [{ subtype, names: documents.map((d) => d.name), rows }];
-      });
-      return [{ label: type ?? 'Not classified', names: inType.map((d) => d.name), subgroups }];
-    });
-  });
+  protected visibleNames = computed(() => this.visible().map(doc => doc.name));
 
   constructor() {
     this.reload();
@@ -157,11 +122,10 @@ export class Sidebar {
   protected reload() {
     this.error.set('');
     this.loading.set(true);
-    forkJoin({ types: this.api.getTypes(), jobs: this.api.getJobs() })
+    this.api.getJobs()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ types, jobs }) => {
-          this.types.set(types);
+        next: jobs => {
           this.jobs.set(jobs);
           // The selected job may have been deleted in Admin.
           if (this.api.job() !== null && !jobs.some(job => job.id === this.api.job())) {
@@ -224,7 +188,7 @@ export class Sidebar {
   protected detailsTitle = detailsTitle;
   protected person = person;
 
-  /** A group's checkbox: ticked when all its files are, half-ticked when some are. */
+  /** Select all operates on the filtered list and preserves hidden selections. */
   allTicked(names: string[]) {
     return names.every((name) => this.isSelected(name));
   }
@@ -233,7 +197,6 @@ export class Sidebar {
     return names.some((name) => this.isSelected(name)) && !this.allTicked(names);
   }
 
-  /** Ticks every file of a group, or unticks them all when they already are. */
   tickAll(names: string[]) {
     const untick = this.allTicked(names);
     this.api.selected.update((selected) =>

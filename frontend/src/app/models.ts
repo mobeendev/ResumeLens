@@ -1,16 +1,11 @@
-/** An uploaded file and the type the model gave it (type null until it's classified). */
+/** A searchable file, its extracted résumé details and its linked jobs. */
 export interface DocumentInfo {
   id?: number | null; // SQLite identity, absent for files copied directly into uploads
   name: string;
-  type: string | null;
-  subtype: string | null;
-  details: Record<string, string>; // e.g. { item: 'Toyota Corolla', bank: '…' }
-  suggested: string | null; // for type Other: what the model would call it
+  type: 'Resume' | null; // Legacy files without résumé metadata stay accessible.
+  details: Record<string, string>; // person and current job when available
   jobs: { id: number; title: string }[]; // the jobs it's linked to
 }
-
-/** Each document type and its subtypes, in the order the backend lists them. */
-export type DocumentTypes = Record<string, string[]>;
 
 /** A group of jobs, e.g. IT or Finance (made on /admin). */
 export interface Category {

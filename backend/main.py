@@ -17,12 +17,6 @@ class AskRequest(BaseModel):
     job: int | None = None  # the job picked on the main page: search only its résumés
 
 
-class TypeRequest(BaseModel):
-    name: str
-    type: str
-    subtype: str | None = None
-
-
 class CategoryRequest(BaseModel):
     name: str
 
@@ -70,20 +64,6 @@ def list_documents(job: int | None = None):
         return documents.list_documents(job)
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
-
-
-@app.get("/api/types")
-def list_types():
-    return documents.list_types()
-
-
-@app.put("/api/documents/type", dependencies=[Depends(admin)])
-def set_type(request: TypeRequest):
-    try:
-        documents.set_type(request.name, request.type, request.subtype)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
-    return {"changed": True}
 
 
 @app.get("/api/documents/file")

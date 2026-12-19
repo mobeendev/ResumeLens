@@ -276,7 +276,7 @@
             <div class="tools">
               <label class="find">
                 <match-icon name="search" />
-                <input type="search" aria-label="Filter documents" placeholder="Search by file, name, role or type"
+                <input type="search" aria-label="Filter documents" placeholder="Search by file, name or role"
                   [value]="documentFilter()" (input)="documentFilter.set($any($event.target).value)" />
               </label>
               <span class="meta" aria-live="polite">
@@ -295,7 +295,6 @@
               <thead>
                 <tr>
                   <th scope="col">File</th>
-                  <th scope="col">Type</th>
                   <th scope="col">Linked jobs</th>
                   <th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr>
@@ -303,7 +302,7 @@
               <tbody>
                 @for (document of listed(); track document.name) {
                   @let name = document.name;
-                  <tr [class.active]="editing() === name || confirmingDocument() === name">
+                  <tr [class.active]="confirmingDocument() === name">
                     <td class="file-cell">
                       <div class="subject">
                         <span class="tile"><match-icon name="file" /></span>
@@ -315,7 +314,6 @@
                         </span>
                       </div>
                     </td>
-                    <td><span class="pill" [class.muted]="!document.type">{{ typeText(document) }}</span></td>
                     <td class="jobs-cell">
                       @for (job of document.jobs; track job.id) {
                         <a [routerLink]="['/admin/jobs', job.id]">{{ job.title }}</a>
@@ -324,37 +322,15 @@
                       }
                     </td>
                     <td class="row-actions">
-                      <button type="button" class="icon" (click)="toggleEditing(document)" [attr.aria-expanded]="editing() === name"
-                        [attr.aria-label]="'Change the type of ' + name" title="Change type">
-                        <match-icon name="edit" />
-                      </button>
-                      <button type="button" class="icon delete" (click)="confirmDelete(name)"
+                      <button type="button" class="icon delete" (click)="confirmingDocument.set(name)"
                         [attr.aria-label]="'Delete ' + name" title="Delete">
                         <match-icon name="trash" />
                       </button>
                     </td>
                   </tr>
-                  @if (editing() === name) {
-                    <tr class="subrow">
-                      <td colspan="4">
-                        <div class="options">
-                          <select aria-label="Document type" (change)="picked.set(+$any($event.target).value)" (keydown.escape)="editing.set('')">
-                            @if (picked() < 0) {
-                              <option value="-1" disabled selected>Choose a type</option>
-                            }
-                            @for (choice of choices(); track choice.text; let i = $index) {
-                              <option [value]="i" [selected]="i === picked()">{{ choice.text }}</option>
-                            }
-                          </select>
-                          <button type="button" class="primary" [disabled]="!canSave(document)" (click)="saveType(name)">Save</button>
-                          <button type="button" class="link" (click)="editing.set('')">Cancel</button>
-                        </div>
-                      </td>
-                    </tr>
-                  }
                   @if (confirmingDocument() === name) {
                     <tr class="subrow">
-                      <td colspan="4">
+                      <td colspan="3">
                         <div class="options confirm" role="group" aria-label="Confirm delete">
                           <span>Delete {{ name }} from search and every job? This cannot be undone.</span>
                           <button type="button" class="danger" (click)="deleteDocument(name)">Delete</button>
@@ -365,7 +341,7 @@
                   }
                 } @empty {
                   <tr class="subrow">
-                    <td colspan="4" class="blank">{{ documents().length ? 'No documents match these filters.' : 'No documents uploaded yet.' }}</td>
+                    <td colspan="3" class="blank">{{ documents().length ? 'No documents match these filters.' : 'No documents uploaded yet.' }}</td>
                   </tr>
                 }
               </tbody>

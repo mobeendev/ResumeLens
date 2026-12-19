@@ -36,7 +36,7 @@ test('candidate profiles and shortlist distinguish résumés with the same perso
   const docs = [
     {id: 7, name: 'one.pdf', type: 'Resume', details: {person: 'Alex Green'}, jobs: [{id: 3, title: 'Designer'}]},
     {id: 8, name: 'two.pdf', type: 'Resume', details: {person: 'Alex Green'}, jobs: []},
-    {id: 9, name: 'manual.pdf', type: 'Manual', details: {}, jobs: []},
+    {id: 9, name: 'manual.pdf', type: null, details: {}, jobs: []},
   ];
   assert.deepEqual(docs.filter(isCandidate).map(doc => doc.id), [7, 8]);
   candidates.documents = signal(docs);

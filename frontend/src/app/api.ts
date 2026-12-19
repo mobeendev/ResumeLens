@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Service, signal } from '@angular/core';
 
 import type { MatchResult } from './comparison/comparison';
-import { AskEvent, Category, DocumentInfo, DocumentTypes, Exchange, Job, JobDetail, Source } from './models';
+import { AskEvent, Category, DocumentInfo, Exchange, Job, JobDetail, Source } from './models';
 
 @Service()
 export class Api {
@@ -45,10 +45,6 @@ export class Api {
     return this.http.get<DocumentInfo[]>('/api/documents', job === null ? {} : { params: { job } });
   }
 
-  getTypes() {
-    return this.http.get<DocumentTypes>('/api/types');
-  }
-
   getCategories() {
     return this.http.get<Category[]>('/api/categories');
   }
@@ -76,11 +72,7 @@ export class Api {
     const form = new FormData();
     form.append('file', file); // the key must match `file: UploadFile` in main.py
     if (job !== null) form.append('job', String(job));
-    return this.http.post<{ name: string; chunks: number; type: string | null }>('/api/upload', form, this.admin());
-  }
-
-  setType(name: string, type: string, subtype: string | null) {
-    return this.http.put('/api/documents/type', { name, type, subtype }, this.admin());
+    return this.http.post<{ name: string; chunks: number }>('/api/upload', form, this.admin());
   }
 
   deleteDocument(name: string) {
@@ -164,11 +156,9 @@ export function errorMessage(error: unknown): string {
   return 'The server hit an error. The backend terminal shows the details.';
 }
 
-/** What the model copied from a file, on one line: "Sohaib Farooq, Senior Officer", or "looks like: Recipe". */
+/** Display available details on one line below the filename. */
 export function documentSummary(document: DocumentInfo) {
-  const parts = Object.values(document.details);
-  if (document.suggested) parts.unshift(`looks like: ${document.suggested}`);
-  return parts.join(', ');
+  return Object.values(document.details).join(', ');
 }
 
 /** The same, with each detail's name, for a tooltip. */

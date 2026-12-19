@@ -7,20 +7,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, forkJoin, Observable, Subject, Subscription, takeUntil } from 'rxjs';
 
 import { Api, detailsTitle, documentSummary, errorMessage, fileUrl, person } from '../api';
-import { Category, DocumentInfo, DocumentTypes, Job } from '../models';
+import { Category, DocumentInfo, Job } from '../models';
 
 import { Candidates, isCandidate } from './candidates/candidates';
 import { Dashboard } from './dashboard';
 import { pageTitle } from './navigation';
 import { Shell } from './shell';
 import { Workspace } from './workspace';
-
-/** A choice in the change-type list. */
-interface Choice {
-  type: string;
-  subtype: string | null;
-  text: string; // "Bank invoice › Car"
-}
 
 /** The open job's editable fields. */
 interface JobFields {
@@ -47,7 +40,6 @@ interface Upload {
   job: number | null; // the job it's linked to, or null (the All documents box)
   status: 'conflict' | 'waiting' | 'uploading' | 'done' | 'failed' | 'skipped';
   error?: string; // why it failed
-  type?: string | null; // the type the model gave it, once uploaded
   existing?: DocumentInfo; // with a conflict: the uploaded document of that name
 }
 
@@ -151,7 +143,6 @@ export class Admin {
   protected categories = signal<Category[]>([]);
   protected jobs = signal<Job[]>([]);
   protected documents = signal<DocumentInfo[]>([]);
-  protected types = signal<DocumentTypes>({});
 
   protected newCategory = signal('');
   protected renaming = signal<number | null>(null); // the category whose name is being edited
@@ -160,8 +151,6 @@ export class Admin {
   private saved = signal<JobFields | null>(null); // the open job as last loaded or saved
   protected confirmingJob = signal(false); // "Delete this job?" is showing
   protected confirmingDocument = signal(''); // the file whose "Delete?" is showing
-  protected editing = signal(''); // the file whose type is being changed
-  protected picked = signal(-1); // the choice picked in its change-type list (-1: none)
   protected linkFilter = signal(''); // typed above the job's résumé checklist
   protected documentFilter = signal(''); // typed above the All documents table
 
@@ -194,15 +183,6 @@ export class Admin {
     return rows;
   });
 
-  /** Every type and subtype, for the change-type list. */
-  protected choices = computed<Choice[]>(() =>
-    Object.entries(this.types()).flatMap(([type, subtypes]): Choice[] =>
-      subtypes.length
-        ? subtypes.map((subtype) => ({ type, subtype, text: `${type} › ${subtype}` }))
-        : [{ type, subtype: null, text: type }],
-    ),
-  );
-
   constructor() {
     const saved = this.api.adminPassword();
     if (saved) this.signIn(saved);
@@ -214,7 +194,6 @@ export class Admin {
       if (!this.signedIn() || !this.ready()) return;
       untracked(() => {
         this.closeForm();
-        this.editing.set('');
         this.confirmingDocument.set('');
         this.renaming.set(null);
         this.jobError.set('');
@@ -285,9 +264,6 @@ export class Admin {
         this.password.set('');
         this.signedIn.set(true);
         this.workspace.record('Opened the admin workspace');
-        this.api.getTypes().pipe(takeUntil(this.sessionEnded)).subscribe({
-          next: types => this.types.set(types), error: e => this.fail(e),
-        });
         this.load();
       },
       error: (error) => {
@@ -377,7 +353,7 @@ export class Admin {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return this.documents();
     return this.documents().filter((document) => {
-      const haystack = [document.name, this.typeText(document), documentSummary(document)].join(' ').toLowerCase();
+      const haystack = [document.name, documentSummary(document)].join(' ').toLowerCase();
       return words.every((word) => haystack.includes(word));
     });
   }
@@ -585,12 +561,12 @@ export class Admin {
     // A renamed file ("Keep both") is sent under its new name: the server saves it as the file's name.
     const file = next.name === next.file.name ? next.file : new File([next.file], next.name, { type: next.file.type });
     this.api.upload(file, next.job).pipe(takeUntil(this.sessionEnded)).subscribe({
-      next: (result) => {
+      next: () => {
         this.matches.clear();
         // Replacing a file preserves the document ID, but the person may have changed.
         this.removeStar(next.name);
         this.workspace.record(`Uploaded · ${next.name}`);
-        this.setUpload(next.id, { status: 'done', type: result.type });
+        this.setUpload(next.id, { status: 'done' });
         this.load();
         this.pump();
       },
@@ -627,7 +603,7 @@ export class Admin {
       case 'done': {
         const renamed = item.name !== item.file.name ? ` (renamed from ${item.file.name})` : '';
         const linked = item.job === null ? '' : ` and linked to ${this.jobs().find((job) => job.id === item.job)?.title ?? 'the job'}`;
-        return `Uploaded${renamed}${linked}${item.type ? ` · ${item.type}` : ''}`;
+        return `Uploaded${renamed}${linked}`;
       }
       case 'failed':
         return item.error ?? "Didn't upload";
@@ -636,7 +612,7 @@ export class Admin {
       case 'conflict': {
         if (!item.existing) return 'Another file in this upload has the same name.';
         const who = person(item.existing);
-        const what = who ? `${who.name}${who.role ? `, ${who.role}` : ''}` : documentSummary(item.existing) || this.typeText(item.existing);
+        const what = who ? `${who.name}${who.role ? `, ${who.role}` : ''}` : documentSummary(item.existing) || item.existing.name;
         return `A file with this name is already uploaded (${what}).`;
       }
     }
@@ -656,51 +632,6 @@ export class Admin {
       this.api.selected.update((names) => names.filter((n) => n !== name));
       if (this.api.preview()?.name === name) this.api.preview.set(null); // its file is gone
       this.say(`Deleted ${name}.`);
-      this.load();
-    });
-  }
-
-  typeText(document: DocumentInfo) {
-    if (!document.type) return 'Not classified';
-    return document.subtype ? `${document.type} › ${document.subtype}` : document.type;
-  }
-
-  isChoice(choice: Choice, document: DocumentInfo) {
-    return choice.type === document.type && choice.subtype === (document.subtype ?? null);
-  }
-
-  toggleEditing(document: DocumentInfo) {
-    if (this.editing() === document.name) {
-      this.editing.set('');
-      return;
-    }
-    this.confirmingDocument.set('');
-    this.editing.set(document.name);
-    this.picked.set(this.choices().findIndex((choice) => this.isChoice(choice, document)));
-  }
-
-  confirmDelete(name: string) {
-    this.editing.set('');
-    this.confirmingDocument.set(name);
-  }
-
-  /** Save is off until a different type is picked. */
-  canSave(document: DocumentInfo) {
-    const choice = this.choices()[this.picked()];
-    return !!choice && !this.isChoice(choice, document);
-  }
-
-  /**
-   * Saves the picked type. Only the Save button calls this: on Windows an arrow key on a closed
-   * list changes its value and fires (change), which would save the next type at once.
-   */
-  saveType(name: string) {
-    const choice = this.choices()[this.picked()];
-    this.run(this.api.setType(name, choice.type, choice.subtype), () => {
-      this.editing.set('');
-      this.matches.clear();
-      this.workspace.record(`Changed document type · ${name} · ${choice.text}`);
-      this.say(`${name} is now ${choice.text}.`);
       this.load();
     });
   }

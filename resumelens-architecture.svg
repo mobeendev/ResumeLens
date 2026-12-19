@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 1280 1280" role="img" aria-labelledby="title description">
   <title id="title">ResumeLens system architecture</title>
-  <desc id="description">Recruiter chat and the admin dashboard send requests from Angular to FastAPI. Admin uploads are classified and indexed. Chat either scans whole résumés for explicit skill lists locally or uses hybrid search, reranking and OpenAI to stream a cited answer. Admin matching checks quotes and scores requirements. Files, SQLite and Qdrant hold the local data.</desc>
+  <desc id="description">Recruiter chat and the admin dashboard send requests from Angular to FastAPI. Admin uploads are indexed with candidate names and roles when available. Chat either scans whole résumés for explicit skill lists locally or uses hybrid search, reranking and OpenAI to stream a cited answer. Admin matching checks quotes and scores requirements. Files, SQLite and Qdrant hold the local data.</desc>
   <defs>
     <style>
       text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #152e53 }
@@ -106,7 +106,7 @@
     <text x="312" y="69" class="body">Extract text and split</text>
     <text x="312" y="94" class="body">it into overlapping chunks.</text>
     <text x="600" y="40" class="heading">Build the search index</text>
-    <text x="600" y="69" class="body">OpenAI classifies and embeds.</text>
+    <text x="600" y="69" class="body">OpenAI embeds the text.</text>
     <text x="600" y="94" class="body">Local BM25 adds keyword vectors.</text>
     <text x="964" y="40" class="heading">Searchable résumé</text>
     <text x="964" y="69" class="body">Save the original, index</text>

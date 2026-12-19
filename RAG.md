@@ -21,7 +21,7 @@ The first question asks for an explanation. The second asks which files contain 
 
 ## Before the question · Build the index
 
-An admin uploads a file through `POST /api/upload`. [Document processing](backend/rag/documents.py) extracts readable text, splits it into overlapping chunks and records the filename, starting offset and PDF page number where available. OpenAI classifies the file from its name and opening text.
+An admin uploads a file through `POST /api/upload`. [Document processing](backend/rag/documents.py) extracts readable text, splits it into overlapping chunks and records the filename, starting offset and PDF page number where available. [Profile extraction](backend/rag/profile.py) uses OpenAI to read the candidate’s name and current role from the opening text when available.
 
 [The vector store](backend/rag/store.py) builds two representations of each chunk. OpenAI embeddings capture meaning. A local BM25 model captures keywords such as tool names. Qdrant stores both alongside the passage and its metadata. The original file stays on disk. [SQLite](backend/rag/jobs.py) records document identity and job links.
 
@@ -53,7 +53,7 @@ A possible answer is *“Alex built a Web API for inventory reports and packaged
 
 ## What uses the model outside RAG?
 
-- **Uploading** uses OpenAI for classification and embeddings. This prepares the index for future questions.
+- **Uploading** uses OpenAI for candidate profile extraction and embeddings. This prepares the index for future questions.
 - **Admin AI matching and Compare** use `POST /api/admin/jobs/{job_id}/match`. [The evaluator](backend/rag/matching.py) extracts job requirements and reads the linked résumés directly. It checks proposed quotes against the source text, verifies named skills and calculates weighted coverage. The reviewer can inspect the evidence and gaps. There is no ranked passage search in this assessment.
 - **Revisiting a comparison** reuses matching results held in [browser memory](frontend/src/app/matching/match-session.ts). Editing weights recalculates the scores locally. Running a fresh assessment uses OpenAI again.
 

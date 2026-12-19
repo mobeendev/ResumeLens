@@ -311,18 +311,12 @@ def place(chunk):
 
 
 def heading(source, metadata):
-    """
-    '[1] From "cv.pdf", page 2. Resume; person: Sohaib Farooq'. Without the file, the model
-    guessed whose a passage was: an education section rarely names its person, so three
-    résumés' schools went to the wrong names. The type and details are there once the file is
-    classified.
-    """
+    """Attach the candidate to passages that may omit their name, such as education."""
     text = f'[{source["number"]}] From "{source["name"]}"'
     if "page" in source:
         text += f", page {source['page']}"
-    about = [" / ".join(filter(None, [metadata.get("type"), metadata.get("subtype")]))]
-    about += [f"{name}: {value}" for name, value in metadata.get("details", {}).items()]
-    about = "; ".join(filter(None, about))
+    details = metadata.get("details", {})
+    about = "; ".join(f"{key}: {details[key]}" for key in ("person", "current job") if details.get(key))
     return f"{text}. {about}" if about else f"{text}."
 
 
