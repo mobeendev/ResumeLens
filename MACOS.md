@@ -36,4 +36,6 @@ chmod +x run.command
 3. Double-click **run.command** in Finder, or run `./run.command` from the project folder in Terminal. Leave the Terminal window open. The launcher starts Docker Desktop if needed, waits for Qdrant and the API, then starts Angular. The first launch may take several minutes while search models download.
 4. Open [ResumeLens](http://127.0.0.1:4200/) or [Admin](http://127.0.0.1:4200/admin). Sign in to Admin with the value of `ADMIN_PASSWORD`.
 
+To verify search, follow the [first upload example](README.md#first-upload). Expand **Why this answer** in chat to compare [RAG and local skill lookup](RAG.md).
+
 Press **Control + C** in the launcher window to stop the frontend and backend it started. Qdrant keeps running. To stop it separately, run `docker compose stop qdrant` from the project folder.

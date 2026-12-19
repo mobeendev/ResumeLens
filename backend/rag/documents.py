@@ -122,11 +122,13 @@ def list_documents(job=None):
         linked = jobs.get_job(job)["documents"]
         names = [name for name in names if name in linked]
     linked_jobs = jobs.jobs_by_document()
+    document_ids = jobs.document_ids()
     documents = []
     for name in names:
         points, _ = client.scroll(COLLECTION, scroll_filter=source_filter(name), limit=1, with_payload=True)
         metadata = points[0].payload["metadata"] if points else {}
         documents.append({
+            "id": document_ids.get(name),
             "name": name,
             "type": metadata.get("type"),
             "subtype": metadata.get("subtype"),

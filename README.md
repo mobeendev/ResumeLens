@@ -1,33 +1,58 @@
 # ResumeLens
 
-ResumeLens uses **retrieval-augmented generation (RAG) for open-ended résumé questions**. Ask which projects demonstrate a skill, then click a citation to check the candidate’s own words. For an explicit list of skills, ResumeLens scans every readable résumé in scope so a lower search rank cannot hide a match.
+ResumeLens helps recruiters search résumés, check skills and compare candidates against a job description. **Recruiter chat uses retrieval-augmented generation (RAG) for open-ended questions.** Ask what a candidate built, then open a citation to read the evidence.
+
+[Where RAG is used](#where-rag-is-used) · [RAG walkthrough](RAG.md) · [System architecture](#system-architecture) · [Install](#install-and-run) · [First upload](#first-upload) · [Admin](#admin-workspace) · [Tests](#tests)
 
 ![ResumeLens comparing skills and displaying résumé evidence](assets/resumelens-demo.gif)
 
-*This illustrated walkthrough uses fictional résumés. It shows a local skill check followed by a RAG question about Docker projects. A fresh installation starts with an empty library.*
+*This illustrated demo uses fictional résumés. It shows a local skill check followed by a RAG question about Docker projects. A fresh installation starts with an empty library.*
 
-[How RAG works](#how-rag-works) · [Windows](#windows-powershell) · [macOS](#macos) · [Linux](#linux-manual-start) · [First upload](#first-upload) · [Tests](#tests)
+## Where RAG is used
+
+| Action | Uses RAG? | How ResumeLens selects evidence |
+| --- | --- | --- |
+| Ask *“What did Alex build with Docker?”* in chat | **Yes** | [Hybrid search](backend/rag/store.py) finds relevant passages. [Chat](backend/rag/chat.py) gives the best evidence to OpenAI and streams a cited answer. |
+| Ask *“Who mentions Git, APIs and Docker?”* | **No** for supported checklists | [Local skill lookup](backend/rag/skill_query.py) checks every readable résumé in scope, including files a ranked search might miss. |
+| Upload a résumé | **Prepares the index** | [Document processing](backend/rag/documents.py) extracts text, classifies the file and stores searchable passages and vectors in Qdrant. |
+| Run AI matching or a comparison in Admin | **No** | [Matching](backend/rag/matching.py) assesses linked résumés directly against job requirements. Python verifies quotes and calculates weighted scores. |
+
+A citation can appear in either chat workflow. Expand **Why this answer** to tell them apart. RAG displays search ranks and reranker scores. A local scan displays **Checked locally** and the files it read.
 
 ## How RAG works
 
-Ask *“Which projects show Docker experience?”* in recruiter chat. Angular sends the question, selected files, job and relevant conversation history to FastAPI at `POST /api/ask`.
+![FastAPI routes an open Docker question through retrieval, augmentation and generation, while a Git, API and Docker checklist triggers a local scan](assets/resumelens-rag-workflow.png)
 
-![Upload, indexing, retrieval and answer generation in ResumeLens](resumelens-architecture.png)
+[Open the workflow PNG](assets/resumelens-rag-workflow.png) · [Editable SVG](assets/resumelens-rag-workflow.svg) · [Follow a request through the code](RAG.md)
 
-[Full-size PNG](resumelens-architecture.png) · [Editable SVG](resumelens-architecture.svg) · [Animated demo](assets/resumelens-demo.gif)
+1. **Retrieve** — Qdrant combines semantic and BM25 keyword search within the selected files and job. A local model reranks up to 20 passages.
+2. **Augment** — FastAPI selects up to five results. A short résumé can occupy one place in full. The service groups passages by file and page, numbers them and adds the job context.
+3. **Generate** — OpenAI uses the supplied evidence to answer. Choose a numbered source to inspect the passage or open the cited PDF page.
 
-1. **Retrieve.** [The chat service](backend/rag/chat.py) rewrites follow-ups when needed and limits the search to the chosen files. Qdrant combines semantic and keyword search. A local model reranks up to 20 passages.
-2. **Augment.** The service takes up to five results, including short files in full. It groups passages by file and page, numbers the sources and adds the job context to the prompt.
-3. **Generate.** OpenAI writes the answer using those sources. [FastAPI](backend/main.py) streams the response to the [chat workspace](frontend/src/app/chat/chat.ts). Expand **Why this answer** to see which passages reached the model and the estimated cost.
+### Why ResumeLens pairs RAG with a full résumé scan
 
-**How files become searchable.** At upload, [document processing](backend/rag/documents.py) extracts text, records PDF page numbers and splits text into overlapping chunks. [The vector store](backend/rag/store.py) saves these in Qdrant with OpenAI embeddings for meaning and locally computed BM25 vectors for keywords. The [retrieval settings](backend/rag/config.py) control chunk size, overlap, search limits and conversation history.
+**Top-K retrieval can miss candidates.** Suppose six résumés each mention Git, APIs and Docker. With the [default limit of five results](backend/rag/config.py), at least one résumé will be absent from the evidence sent to the model, even if every file is short enough to include in full. Raising the limit can increase cost and latency while still missing candidates in a larger pool.
 
-### Which features work without RAG?
+When you ask *“Who mentions Git, APIs and Docker?”*, [chat recognizes the checklist](backend/rag/chat.py) before ranked search begins. For supported requests with 2–10 distinct skills, [Python scans every page](backend/rag/skill_query.py) of each readable résumé in scope, flags unreadable files and links each match to its source passage. This lookup makes **no additional OpenAI call**.
 
-- **Local skill lookup** answers questions such as *“Who mentions Git, APIs and Docker?”* For [supported lists of 2–10 skills](backend/rag/skill_query.py), it checks every readable page of each résumé in scope without a new model call. Select a cell to see its source. The [matching rules](backend/rag/skills.py) recognize Web API as an API mention and keep Git distinct from GitHub. A job title alone stays unverified.
-- **Admin matching** compares linked résumés against the job description. [The scoring code](backend/rag/matching.py) uses a model to extract requirements and assess evidence, checks quotes against the file and computes weighted coverage for skills, experience and education. Review the evidence and unknowns before making any hiring decision.
+The [matching rules](backend/rag/skills.py) count *Web API* as an API mention and distinguish *Git* from *GitHub*. A job title alone stays unverified. A mention tells you where a skill appears. To investigate how the candidate used it, ask a follow-up such as *“What did Alex build with Docker?”*
+
+## System architecture
+
+[Angular](frontend/src/app) sends requests to [FastAPI](backend/main.py). Original files stay in `backend/uploads/`. SQLite stores jobs, categories, document IDs and links. Qdrant stores searchable text, vectors and metadata. See [data and privacy](#data-and-privacy) for what goes to OpenAI.
+
+[Full architecture PNG](resumelens-architecture.png) · [Editable SVG](resumelens-architecture.svg)
+
+<details>
+<summary>View the system diagram with upload, chat and admin matching</summary>
+
+![ResumeLens architecture showing Angular, FastAPI, OpenAI, Qdrant, SQLite and original files](resumelens-architecture.png)
+
+</details>
 
 ## Install and run
+
+[Windows](#windows-powershell) · [macOS](#macos) · [Linux](#linux-manual-start)
 
 Install Git, Docker with Compose v2 and Node.js 24.x (24.15 or later) with npm. Start Docker Desktop on Windows or macOS. Clone the branch and run the setup for your operating system from the repository root.
 
@@ -114,9 +139,9 @@ Press **Ctrl+C** in the launcher or server windows to stop development servers. 
 
 ## First upload
 
-1. Sign in to [Admin](http://localhost:4200/admin) with `ADMIN_PASSWORD`. In [Jobs](http://localhost:4200/admin/jobs), add a category such as *Engineering*.
-2. Choose **New job**, enter *Software Engineer* and a description such as *“Build web services. Bring experience with Git, APIs and Docker.”* Select **Add job**.
-3. Choose **Upload new résumés** in the saved job. Each file is linked automatically. For a quick example, save the text below as `alex.txt` and upload it.
+1. Sign in to [Admin](http://localhost:4200/admin) with `ADMIN_PASSWORD`. In [Categories](http://localhost:4200/admin/categories), add a category such as *Engineering*.
+2. Choose **New job**, enter *Software Engineer* and a description such as *“Build web services. Bring experience with Git, APIs and Docker.”* Select **Create job**.
+3. Choose **Upload and link résumés** in the saved job. Each file is linked automatically. For a quick example, save the text below as `alex.txt` and upload it.
 
    ```text
    Alex Rivera
@@ -125,14 +150,23 @@ Press **Ctrl+C** in the launcher or server windows to stop development servers. 
    Built a Web API for inventory reports and packaged it with Docker.
    ```
 
-4. In [Chat](http://localhost:4200/), select *Software Engineer* and ask *“Who mentions Git, APIs and Docker?”* Select the API cell to verify the Web API passage. Then ask *“What did Alex build?”* to try RAG.
+4. In [Chat](http://localhost:4200/), select *Software Engineer* and ask *“Who mentions Git, APIs and Docker?”* Select the API cell to verify the Web API passage. Then ask *“What did Alex build with Docker?”* to try RAG. Select the citation and check it against the last line of `alex.txt`.
 5. Add another résumé to compare candidates in [Matching](http://localhost:4200/admin/matching). Use [Documents](http://localhost:4200/admin/documents) to manage uploads and review classifications.
 
 Uploads support PDF, DOCX, UTF-8 TXT and Markdown (`.md`) up to 20 MB per file. Run OCR on scanned PDFs first. With no candidate boxes checked, chat searches all files in the selected scope.
 
+## Admin workspace
+
+[Dashboard](http://localhost:4200/admin/dashboard) shows counts from your library. Choose a job on the chart to edit it, or select the linked or unlinked document count to open a filtered list. Use **⌘ K** on macOS or **Ctrl K** on Windows and Linux to find candidates, jobs or pages.
+
+- [Jobs](http://localhost:4200/admin/jobs) and [Candidates](http://localhost:4200/admin/candidates) open individual records with their own URLs. **Ask in chat** limits the search to that candidate’s résumé.
+- Star candidates to add them to [Shortlisted](http://localhost:4200/admin/shortlisted). The list stays in this tab across refreshes until sign-out or tab close.
+- Run [AI matching](http://localhost:4200/admin/matching) and open [Compare](http://localhost:4200/admin/compare) for side-by-side evidence. Switching pages reuses the results. Refreshing the app or signing out clears them.
+- [Activity](http://localhost:4200/admin/activity) shows recent changes in the current session. [Settings](http://localhost:4200/admin/settings) saves sidebar and dashboard preferences in this browser.
+
 ## Data and privacy
 
-Use synthetic or authorized files. Uploads send text to OpenAI for classification and embeddings. Generated answers can include questions, recent conversation, job descriptions and retrieved passages in model requests. Admin matching can send full résumé text. OpenAI API usage can incur charges.
+Use synthetic or authorized files. Uploads send text to OpenAI for classification and embeddings. For RAG, OpenAI receives the search text for embedding. Chat requests can include recent conversation, the job catalogue with linked filenames, the selected job description and retrieved passages. Job and file filters limit résumé retrieval. They do not hide the catalogue from the model. Admin matching can send full résumé text. OpenAI API usage can incur charges.
 
 The [admin password](backend/main.py) protects changes and matching. Anyone with access to the running app can ask questions, read jobs and download files. Keep this demo on a trusted machine. Keep `backend/.env`, original files in `backend/uploads/`, the SQLite job database in `backend/app.db` and the [Qdrant volume](docker-compose.yml) private.
 
@@ -154,9 +188,10 @@ Pop-Location
 (cd backend && venv/bin/python -m unittest discover -s tests -v)
 ```
 
-Run the [chat regression tests](frontend/tests/chat.test.mjs) and production build from the repository root. In PowerShell, use `npm.cmd` in place of `npm`.
+Run the [chat](frontend/tests/chat.test.mjs) and [admin](frontend/tests/admin.test.mjs) regression tests and production build from the repository root. In PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
 npm --prefix frontend run test:chat
+npm --prefix frontend run test:admin
 npm --prefix frontend run build
 ```

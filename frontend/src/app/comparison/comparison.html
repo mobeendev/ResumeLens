@@ -1,5 +1,5 @@
 <header>
-  <h2>Candidate comparison</h2>
+  <h2>Requirement breakdown</h2>
   <button type="button" class="action export" data-testid="export" [disabled]="!candidates().length" (click)="exportCsv()">
     <match-icon name="download" /> Export CSV
   </button>
@@ -38,7 +38,7 @@
 
 @if (candidates().length) {
   @if (hasReview()) {
-    <p class="review-note">Needs review means no weighted requirement had verifiable evidence. Check the original résumé before drawing conclusions.</p>
+    <p class="review-note">“Needs review” means no weighted requirement had verifiable evidence. Check the original résumé before drawing conclusions.</p>
   }
   <div class="scroll" tabindex="0" role="region" aria-label="Candidate comparison">
     <table>
@@ -135,7 +135,7 @@
       </tbody>
     </table>
   </div>
-  <p class="footnote">Only categories in the job description count. Weights are rescaled to 100%. Export to keep a copy before changing jobs or leaving this page.</p>
+  <p class="footnote">Only categories in the job description count. Weights are rescaled to 100%. Export to keep a copy before reloading or signing out.</p>
 } @else {
   <p class="empty">Choose at least one candidate to compare résumés.</p>
 }

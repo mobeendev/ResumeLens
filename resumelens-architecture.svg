@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 1280 1280" role="img" aria-labelledby="title description">
-  <title id="title">Where ResumeLens uses RAG</title>
-  <desc id="description">Angular sends requests to FastAPI. Admin uploads are classified and indexed. Chat either scans whole résumés for explicit skill lists locally or uses hybrid search, reranking and OpenAI to stream a cited answer. Admin matching checks quotes and scores requirements. Files, SQLite and Qdrant hold the local data.</desc>
+  <title id="title">ResumeLens system architecture</title>
+  <desc id="description">Recruiter chat and the admin dashboard send requests from Angular to FastAPI. Admin uploads are classified and indexed. Chat either scans whole résumés for explicit skill lists locally or uses hybrid search, reranking and OpenAI to stream a cited answer. Admin matching checks quotes and scores requirements. Files, SQLite and Qdrant hold the local data.</desc>
   <defs>
     <style>
       text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #152e53 }
@@ -29,7 +29,7 @@
   <g fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round">
     <circle cx="59" cy="51" r="12.5"/><path d="m68 60 9 9M54 48h10M54 54h6"/>
   </g>
-  <text x="105" y="65" class="headline">Where Resume<tspan class="blue">Lens</tspan> uses RAG</text>
+  <text x="105" y="65" class="headline">Resume<tspan class="blue">Lens</tspan> system architecture</text>
   <text x="1240" y="60" text-anchor="end" class="label">RÉSUMÉ SEARCH AND COMPARISON</text>
 
   <!-- Request and response boundary -->
@@ -51,10 +51,10 @@
   <!-- The RAG request path is separate from the indexing and verification paths. -->
   <rect x="36" y="226" width="1208" height="401" rx="20" fill="#e3efff" stroke="#9bbdf7"/>
   <rect x="60" y="253" width="202" height="34" rx="17" fill="#2056bd"/>
-  <text x="161" y="276" text-anchor="middle" class="label white">CHAT USES RAG</text>
+  <text x="161" y="276" text-anchor="middle" class="label white">OPEN-ENDED CHAT</text>
   <text x="278" y="279" font-size="27" font-weight="700">Retrieval-augmented generation</text>
   <text x="1214" y="277" text-anchor="end" class="code">POST /api/ask</text>
-  <text x="62" y="327" class="heading">“Which projects show experience deploying services with Docker?”</text>
+  <text x="62" y="327" class="heading">“What did Alex build with Docker?”</text>
   <g transform="translate(60 353)">
     <rect width="354" height="182" rx="15" fill="white"/>
     <circle cx="40" cy="40" r="18" fill="#2563eb"/>
@@ -120,7 +120,7 @@
     <text x="312" y="40" class="heading">Explicit skill list</text>
     <text x="312" y="69" class="body">“Who mentions Git,</text>
     <text x="312" y="94" class="body">APIs and Docker?”</text>
-    <text x="600" y="40" class="heading">Scan every selected résumé</text>
+    <text x="600" y="40" class="heading">Scan eligible résumés</text>
     <text x="600" y="69" class="body">Check all readable pages locally.</text>
     <text x="600" y="94" class="body">Keep each skill’s exact passage.</text>
     <text x="964" y="40" class="heading">Skill comparison</text>
@@ -139,8 +139,8 @@
     <text x="600" y="69" class="body">OpenAI assesses each résumé.</text>
     <text x="600" y="94" class="body">Python checks quotes and skills.</text>
     <text x="964" y="40" class="heading">Weighted comparison</text>
-    <text x="964" y="69" class="body">Review scores, gaps and</text>
-    <text x="964" y="94" class="body">supporting quotes.</text>
+    <text x="964" y="69" class="body">AI matching and Compare</text>
+    <text x="964" y="94" class="body">show scores and evidence.</text>
   </g>
 
   <text x="56" y="1140" class="label">LOCAL STORAGE</text>
@@ -156,7 +156,7 @@
       <path d="M1 6v21c0 8 30 8 30 0V6M1 16c0 8 30 8 30 0"/>
     </g>
     <text x="450" y="34" class="heading">SQLite · app.db</text>
-    <text x="450" y="60" class="body">Jobs, categories and file links</text>
+    <text x="450" y="60" class="body">Jobs, categories, file IDs and links</text>
     <path class="icon" d="M818 34l16-8 16 8-16 8zM818 42l16 8 16-8m-32 8 16 8 16-8"/>
     <text x="868" y="34" class="heading">Qdrant · 6333</text>
     <text x="868" y="60" class="body">Chunks, vectors and metadata</text>

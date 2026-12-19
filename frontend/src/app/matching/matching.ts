@@ -1,12 +1,13 @@
-import { Component, computed, DestroyRef, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
-import { Api, errorMessage, fileUrl, person } from '../api';
-import { Comparison, MatchResult } from '../comparison/comparison';
+import { Component, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Api, fileUrl, person } from '../api';
+import { Comparison } from '../comparison/comparison';
 import { DocumentInfo, Job } from '../models';
 import { initials, MatchIcon } from './match-icon';
+import { defaults, MatchSession } from './match-session';
 
-const defaults = { skills: 50, experience: 30, education: 20 };
+export { MatchSession } from './match-session';
+
 type Factor = keyof typeof defaults;
 
 @Component({
@@ -16,13 +17,16 @@ type Factor = keyof typeof defaults;
   styleUrl: './matching.css',
 })
 export class Matching {
+  mode = input<'matching' | 'compare'>('matching');
+  jobChange = output<number>();
+  viewComparison = output<number>();
   jobs = input.required<Job[]>();
   initialId = input.required<number>();
   documents = input.required<DocumentInfo[]>();
   expired = output<void>();
   manage = output<number>();
   private api = inject(Api);
-  private destroy = inject(DestroyRef);
+  private session = inject(MatchSession);
   protected id = linkedSignal(() => this.initialId());
   protected job = computed(() => this.jobs().find(j => j.id === this.id()));
   protected detail = rxResource({
@@ -30,13 +34,16 @@ export class Matching {
     stream: ({ params }) => this.api.getJob(params),
   });
   protected fileUrl = fileUrl;
-  protected expanded = signal(false);
+  protected expanded = linkedSignal({ source: this.id, computation: () => false });
+  protected description = computed(() => this.detail.hasValue() ? this.detail.value().description.trim() : '');
+  protected ready = computed(() => !this.busy() && !!this.roster().length && !!this.description());
   protected roster = computed(() => {
     const files = new Map(this.documents().map(file => [file.name, file]));
+    const scores = new Map(this.result()?.candidates.map(c => [c.name, c]));
     return (this.detail.hasValue() ? this.detail.value().documents : []).map(name => {
       const info = person(files.get(name));
       const display = info?.name || name;
-      return { name, display, avatar: initials(display), role: info?.role || (info ? name : '') };
+      return { name, display, avatar: initials(display), role: info?.role, score: scores.get(name) };
     });
   });
 
@@ -44,7 +51,8 @@ export class Matching {
   protected labels = { skills: 'Skills', experience: 'Experience', education: 'Education' };
   protected defaults = defaults;
   protected weights = signal(defaults);
-  protected applied = signal(defaults);
+  private current = computed(() => this.detail.hasValue() ? this.session.get(this.detail.value()) : undefined);
+  protected applied = computed(() => this.current()?.weights ?? defaults);
   protected total = computed(() => Object.values(this.weights()).reduce((a, b) => a + b, 0));
   protected valid = computed(() => !this.validation());
   protected validation = computed(() => {
@@ -65,9 +73,9 @@ export class Matching {
       return segment;
     });
   });
-  protected busy = signal(false);
-  protected error = signal('');
-  private assessment = signal<MatchResult | null>(null);
+  protected busy = computed(() => !!this.current()?.busy);
+  protected error = computed(() => this.current()?.error);
+  private assessment = computed(() => this.current()?.data);
   protected effective = computed(() => {
     const sample = this.assessment()?.candidates.find(c => !c.error);
     if (!sample) return null;
@@ -93,11 +101,15 @@ export class Matching {
     return { ...data, candidates };
   });
 
+  constructor() {
+    effect(() => {
+      if (this.current()?.expired) this.expired.emit();
+    });
+  }
+
   protected changeJob(id: number) {
     this.id.set(id);
-    this.expanded.set(false);
-    this.assessment.set(null);
-    this.error.set('');
+    this.jobChange.emit(id);
   }
 
   protected edit(dialog: HTMLDialogElement) {
@@ -111,23 +123,11 @@ export class Matching {
 
   protected apply(dialog: HTMLDialogElement) {
     if (!this.valid()) return;
-    this.applied.set(this.weights());
+    if (this.detail.hasValue()) this.session.setWeights(this.detail.value(), this.weights());
     dialog.close();
   }
 
   protected run() {
-    if (this.busy() || !this.roster().length) return;
-    this.error.set('');
-    this.busy.set(true);
-    this.api.matchJob(this.id(), this.applied()).pipe(
-      takeUntilDestroyed(this.destroy),
-      finalize(() => this.busy.set(false)),
-    ).subscribe({
-      next: data => { if (data.job_id === this.id()) this.assessment.set(data); },
-      error: err => {
-        if (err.status === 401) this.expired.emit();
-        else this.error.set(errorMessage(err));
-      },
-    });
+    if (this.ready() && this.detail.hasValue()) this.session.run(this.detail.value());
   }
 }

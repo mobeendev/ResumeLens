@@ -1,5 +1,6 @@
 /** An uploaded file and the type the model gave it (type null until it's classified). */
 export interface DocumentInfo {
+  id?: number | null; // SQLite identity, absent for files copied directly into uploads
   name: string;
   type: string | null;
   subtype: string | null;

@@ -1,0 +1,69 @@
+<a href="#workspace" class="skip">Skip to content</a>
+<aside class="rail"><ng-container *ngTemplateOutlet="navigation" /></aside>
+<dialog class="drawer" #drawer aria-label="Admin navigation" (click)="drawer.close()">
+  <div (click)="$event.stopPropagation()">
+    <ng-container *ngTemplateOutlet="navigation" />
+  </div>
+</dialog>
+<ng-template #navigation>
+  <div class="brand-row">
+    <a routerLink="/admin/dashboard" class="brand" aria-label="ResumeLens dashboard" (click)="drawer.close()">
+      <img src="/resumelens.svg" alt="" width="34" height="34"><span>Resume<b>Lens</b></span>
+    </a>
+    <button class="icon mobile" type="button" (click)="drawer.close()" aria-label="Close navigation"><match-icon name="close" [size]="21" /></button>
+  </div>
+  <nav aria-label="Admin">
+    @for (group of sections; track group.label) {
+      <div class="group">
+        @if (group.label) { <div class="caption">{{ group.label }}</div> }
+        @for (link of group.links; track link.path) {
+          <a [routerLink]="['/admin',link.path]" (click)="drawer.close()"
+            [queryParams]="(link.path === 'matching' || link.path === 'compare') && selectedJob() ? {job: selectedJob()} : null"
+            [attr.aria-current]="page() === link.path ? 'page' : null" [attr.aria-label]="link.label" [title]="link.label">
+            <match-icon [name]="link.icon" [size]="19" /><span>{{ link.label }}</span>
+            @if (link.path === 'shortlisted' && shortlistCount()) { <span class="count">{{ shortlistCount() }}</span> }
+          </a>
+        }
+      </div>
+    }
+  </nav>
+  <footer>
+    <a routerLink="/" (click)="drawer.close()" aria-label="Back to chat" title="Back to chat">
+      <match-icon name="questions" [size]="19" /><span>Back to chat</span><match-icon name="external" [size]="16" />
+    </a>
+    <button type="button" (click)="drawer.close(); logout.emit()" aria-label="Sign out" title="Sign out">
+      <match-icon name="logout" [size]="19" /><span>Sign out</span>
+    </button>
+  </footer>
+</ng-template>
+<div class="base">
+  <header>
+    <button class="icon desktop" type="button" (click)="workspace.setCollapsed(!workspace.collapsed())"
+      [attr.aria-expanded]="!workspace.collapsed()" [attr.aria-label]="workspace.collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+      [title]="workspace.collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"><match-icon name="panel" [size]="19" /></button>
+    <button class="icon mobile" type="button" (click)="drawer.showModal()" aria-label="Open navigation"><match-icon name="menu" [size]="21" /></button>
+    <span class="divider"></span>
+    <span class="context">Admin workspace</span>
+    <a class="brand mobile" routerLink="/admin/dashboard"><img src="/resumelens.svg" alt="" width="29" height="29"><span>Resume<b>Lens</b></span></a>
+    <button class="search" type="button" aria-label="Search candidates, jobs and pages" (click)="openSearch()">
+      <match-icon name="search" [size]="18" /><span>Search candidates, jobs…</span><kbd>{{ searchKey }}</kbd>
+    </button>
+    <a class="avatar" routerLink="/admin/settings" title="Admin settings" aria-label="Admin settings">A</a>
+  </header>
+  <main id="workspace" tabindex="-1"><ng-content /></main>
+</div>
+<dialog class="finder" #searchDialog aria-label="Workspace search">
+  <div class="search-input">
+    <match-icon name="search" [size]="21" />
+    <input type="search" autofocus placeholder="Search candidates, jobs and pages" aria-label="Search workspace"
+      [value]="query()" (input)="query.set($any($event.target).value)" (keydown.enter)="matches.querySelector('a')?.click()" />
+    <button class="icon" type="button" (click)="searchDialog.close()" aria-label="Close search"><match-icon name="close" /></button>
+  </div>
+  <div #matches class="results">
+    @for (item of results(); track $index) {
+      <a [routerLink]="item.route" (click)="searchDialog.close()">
+        <match-icon [name]="item.icon" /><span>{{ item.label }}</span><small>{{ item.hint }}</small>
+      </a>
+    } @empty { <p>No results. Try a name, role or page.</p> }
+  </div>
+</dialog>

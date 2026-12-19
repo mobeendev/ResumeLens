@@ -7,6 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:admin": "node --test tests/admin.test.mjs",
     "test:chat": "node --test tests/chat.test.mjs"
   },
   "private": true,

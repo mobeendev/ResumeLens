@@ -1,13 +1,19 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, HostListener, inject, signal, untracked } from '@angular/core';
 import { MatchIcon } from '../matching/match-icon';
-import { Matching } from '../matching/matching';
+import { Matching, MatchSession } from '../matching/matching';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize, Observable } from 'rxjs';
+import { finalize, forkJoin, Observable, Subject, Subscription, takeUntil } from 'rxjs';
 
-import { Api, detailsTitle, documentSummary, errorMessage, person } from '../api';
+import { Api, detailsTitle, documentSummary, errorMessage, fileUrl, person } from '../api';
 import { Category, DocumentInfo, DocumentTypes, Job } from '../models';
+
+import { Candidates, isCandidate } from './candidates/candidates';
+import { Dashboard } from './dashboard';
+import { pageTitle } from './navigation';
+import { Shell } from './shell';
+import { Workspace } from './workspace';
 
 /** A choice in the change-type list. */
 interface Choice {
@@ -54,10 +60,9 @@ const NOTICE_MS = 6000;
  * change sends the admin password; a 401 asks for it again.
  */
 @Component({
-  imports: [NgTemplateOutlet, Matching, MatchIcon, RouterLink],
-  host: { '[class.match-page]': 'signedIn() && page() === "matching"' },
+  imports: [DatePipe, NgTemplateOutlet, Matching, MatchIcon, RouterLink, Shell, Dashboard, Candidates],
   selector: 'app-admin',
-  styleUrls: ['./admin.css', './workspace.css'],
+  styleUrls: ['./admin.css', './library.css'],
   templateUrl: './admin.html',
 })
 export class Admin {
@@ -66,53 +71,75 @@ export class Admin {
   protected summary = documentSummary;
   protected detailsTitle = detailsTitle;
 
-  private params = toSignal(inject(ActivatedRoute).paramMap);
-  protected page = computed(() => this.params()?.get('page') ?? 'overview');
-  protected pages = [
-    { path: 'overview', label: 'Overview' },
-    { path: 'jobs', label: 'Jobs' },
-    { path: 'documents', label: 'Documents' },
-    { path: 'matching', label: 'Match & compare' },
-  ];
+  protected fileUrl = fileUrl;
+  protected workspace = inject(Workspace);
+  private matches = inject(MatchSession);
+  private route = inject(ActivatedRoute);
+  private params = toSignal(this.route.paramMap, { requireSync: true });
+  private query = toSignal(this.route.queryParamMap, { requireSync: true });
+  protected page = computed(() => this.params().get('page') ?? 'dashboard');
+  protected routeId = computed(() => this.params().get('id'));
+  protected title = computed(() => pageTitle(this.page(), this.routeId()));
+  protected today = new Date();
+  protected ready = signal(false);
+  protected loadError = signal('');
+  protected jobError = signal('');
+  private loading?: Subscription;
+  private sessionEnded = new Subject<void>();
+  protected saving = signal(false);
+
   protected linking = signal(false);
   private linkRevision = 0;
-  protected jobsLoaded = signal(false);
-  protected comparisonJob = signal<number | null>(null);
-  protected initialMatch = computed(() => this.jobs().find(j => j.id === this.comparisonJob())?.id
-    ?? this.jobs().find(j => j.documents)?.id ?? this.jobs()[0]?.id);
+  private comparisonJob = signal<number | null>(null);
+  protected initialMatch = computed(() => {
+    const requested = this.query().get('job');
+    if (requested !== null) return this.jobs().find(j => j.id === Number(requested))?.id;
+    return this.jobs().find(j => j.id === this.comparisonJob())?.id
+      ?? this.jobs().find(j => j.documents)?.id ?? this.jobs()[0]?.id;
+  });
+  protected missingMatch = computed(() => this.query().has('job') && !this.initialMatch());
 
-  protected navigate(event: MouseEvent, page: string) {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (page === this.page()) return;
-    if (this.dirty()) this.showPanel();
-    this.leave(() => {
-      if (page === 'matching') this.comparisonJob.set(this.form()?.id ?? null);
-      this.closeForm();
-      this.editing.set('');
-      this.confirmingDocument.set('');
-      this.router.navigate(['/admin', page]).then(() => window.scrollTo(0, 0));
-    });
-  }
-
-  protected goToJob(id: number) {
-    this.router.navigate(['/admin/jobs']).then(() => this.openJob(id));
+  protected showMatch(id: number, page = this.page()) {
+    this.comparisonJob.set(id);
+    this.router.navigate(['/admin', page], { queryParams: { job: id } });
   }
 
   protected compare() {
-    if (this.dirty()) this.showPanel();
-    this.leave(() => {
-      this.comparisonJob.set(this.form()?.id ?? null);
-      this.closeForm();
-      this.router.navigate(['/admin/matching']).then(() => window.scrollTo(0, 0));
-    });
+    const id = this.form()?.id;
+    if (id) this.showMatch(id, 'compare');
+  }
+
+  protected dashboardUpload(event: Event) {
+    if (!(event.target as HTMLInputElement).files?.length) return;
+    this.router.navigate(['/admin/documents']);
+    this.onPick(event, null);
+  }
+
+  protected candidates = computed(() => this.documents().filter(isCandidate));
+  protected shortlist = computed(() => {
+    const stars = new Set(this.workspace.stars());
+    return this.candidates().filter(doc => stars.has(String(doc.id ?? doc.name))).map(doc => doc.name);
+  });
+
+  protected toggleShortlist(name: string) {
+    const doc = this.candidates().find(candidate => candidate.name === name);
+    if (!doc) return;
+    const id = String(doc.id ?? doc.name);
+    const stars = this.workspace.stars();
+    const added = !stars.includes(id);
+    this.workspace.setStars(added ? [...stars, id] : stars.filter(value => value !== id));
+    this.workspace.record((added ? 'Shortlisted ' : 'Removed from shortlist · ') + (person(doc)?.name ?? doc.name));
   }
 
   protected signedIn = signal(false);
   protected reveal = signal(false);
   protected checking = signal(false);
   protected jobFilter = signal('');
-  protected onlyUnlinked = signal(false);
+  protected linkStatus = computed(() => this.query().get('status') ?? (this.query().get('unlinked') === '1' ? 'unlinked' : ''));
+
+  protected filterByLink(value: string) {
+    this.router.navigate(['/admin/documents'], { queryParams: { status: value || null }, replaceUrl: true });
+  }
   protected password = signal(''); // typed in the sign-in form
   protected error = signal('');
   protected notice = signal(''); // what the last change did
@@ -131,7 +158,6 @@ export class Admin {
   protected newName = signal('');
   protected form = signal<JobForm | null>(null); // the open job
   private saved = signal<JobFields | null>(null); // the open job as last loaded or saved
-  protected leaving = signal<(() => void) | null>(null); // what to do once unsaved changes are discarded
   protected confirmingJob = signal(false); // "Delete this job?" is showing
   protected confirmingDocument = signal(''); // the file whose "Delete?" is showing
   protected editing = signal(''); // the file whose type is being changed
@@ -139,17 +165,9 @@ export class Admin {
   protected linkFilter = signal(''); // typed above the job's résumé checklist
   protected documentFilter = signal(''); // typed above the All documents table
 
-  private panel = viewChild<ElementRef<HTMLElement>>('panel');
-
-  /** Each category with its jobs. */
-  protected tree = computed(() => {
+  protected visibleJobs = computed(() => {
     const query = this.jobFilter().trim().toLowerCase();
-    return this.categories().flatMap(category => {
-      const match = category.name.toLowerCase().includes(query);
-      const list = this.jobs().filter(job => job.category_id === category.id &&
-        (match || job.title.toLowerCase().includes(query)));
-      return match || list.length ? [{ ...category, list }] : [];
-    });
+    return this.jobs().filter(job => (job.title + ' ' + job.category).toLowerCase().includes(query));
   });
 
   /** The file being uploaded, '' when idle. */
@@ -171,7 +189,9 @@ export class Admin {
   protected linkable = computed(() => this.filtered(this.linkFilter()));
   protected listed = computed(() => {
     const rows = this.filtered(this.documentFilter());
-    return this.onlyUnlinked() ? rows.filter(row => !row.jobs.length) : rows;
+    if (this.linkStatus() === 'unlinked') return rows.filter(row => !row.jobs.length);
+    if (this.linkStatus() === 'linked') return rows.filter(row => row.jobs.length);
+    return rows;
   });
 
   /** Every type and subtype, for the change-type list. */
@@ -186,25 +206,92 @@ export class Admin {
   constructor() {
     const saved = this.api.adminPassword();
     if (saved) this.signIn(saved);
+
+    // A direct URL, a sidebar link and browser history all open the same editor.
+    effect(onCleanup => {
+      const page = this.page();
+      const id = this.routeId();
+      if (!this.signedIn() || !this.ready()) return;
+      untracked(() => {
+        this.closeForm();
+        this.editing.set('');
+        this.confirmingDocument.set('');
+        this.renaming.set(null);
+        this.jobError.set('');
+        this.linkFilter.set('');
+        if (page === 'documents') this.documentFilter.set('');
+        window.scrollTo(0, 0);
+        if (page !== 'jobs' || !id) return;
+        if (id === 'new') {
+          const requested = Number(this.query().get('category'));
+          const category = this.categories().find(c => c.id === requested) ?? this.categories()[0];
+          if (category) this.form.set({ id: null, category: category.id, title: '', description: '', documents: [] });
+          return;
+        }
+        const request = this.api.getJob(Number(id)).subscribe({
+          next: job => {
+            const fields = { category: job.category_id, title: job.title, description: job.description };
+            this.saved.set(fields);
+            this.form.set({ id: job.id, ...fields, documents: job.documents });
+            this.comparisonJob.set(job.id);
+          },
+          error: e => this.jobError.set(errorMessage(e)),
+        });
+        onCleanup(() => request.unsubscribe());
+      });
+    });
+
+    effect(() => {
+      const query = this.query();
+      if (['matching', 'compare'].includes(this.page()) && query.has('job')) {
+        this.comparisonJob.set(Number(query.get('job')));
+      }
+    });
+  }
+
+  canLeave(leavingAdmin = false) {
+    if (this.saving()) return false;
+    if (this.dirty() && !window.confirm('Discard unsaved changes to this job?')) return false;
+    return !leavingAdmin || !this.queue().some(item => ['uploading', 'waiting', 'conflict'].includes(item.status))
+      || window.confirm('Leave and clear pending uploads? Files already sent may still finish uploading.');
+  }
+
+  ngOnDestroy() {
+    this.endSessionRequests();
+    this.sessionEnded.complete();
+  }
+
+  private endSessionRequests() {
+    this.sessionEnded.next();
+    this.loading?.unsubscribe();
+    this.queue.set([]);
+    this.clearMessages();
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  protectEdits(event: BeforeUnloadEvent) {
+    if (this.dirty() || this.uploading()) event.preventDefault();
   }
 
   signIn(password: string) {
     if (this.checking() || !password) return;
     this.checking.set(true);
     this.error.set('');
-    this.api.checkAdmin(password).subscribe({
+    this.api.checkAdmin(password).pipe(takeUntil(this.sessionEnded)).subscribe({
       next: () => {
         this.checking.set(false);
         this.reveal.set(false);
         this.api.setAdminPassword(password);
         this.password.set('');
         this.signedIn.set(true);
-        this.api.getTypes().subscribe((types) => this.types.set(types));
+        this.workspace.record('Opened the admin workspace');
+        this.api.getTypes().pipe(takeUntil(this.sessionEnded)).subscribe({
+          next: types => this.types.set(types), error: e => this.fail(e),
+        });
         this.load();
-        this.pump(); // uploads that waited while signed out
       },
       error: (error) => {
-        this.api.setAdminPassword('');
+        this.signOut();
         this.checking.set(false);
         this.error.set(errorMessage(error));
       },
@@ -213,28 +300,30 @@ export class Admin {
 
   /** The Sign out button: asks first when the open job has unsaved changes. */
   protected signOutButton() {
-    this.leave(() => this.signOut());
+    if (this.canLeave(true)) this.signOut();
   }
 
   signOut() {
     this.api.setAdminPassword('');
     this.signedIn.set(false);
+    this.endSessionRequests();
+    this.documents.set([]);
+    this.categories.set([]);
+    this.jobs.set([]);
+    this.newCategory.set('');
+    this.newName.set('');
+    this.jobFilter.set('');
+    this.ready.set(false);
+    this.matches.clear();
+    this.workspace.clear();
     this.comparisonJob.set(null);
     this.closeForm();
-  }
-
-  /** "Back to questions": asks first when the open job has unsaved changes. */
-  protected back(event: MouseEvent) {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return; // a new tab or window keeps this page
-    event.preventDefault();
-    if (this.dirty()) this.showPanel(); // where the "Discard?" prompt is
-    this.leave(() => this.router.navigateByUrl('/'));
   }
 
   /** Sends a request; on success runs `done`, on failure shows why (a 401 signs out). */
   private run<T>(request: Observable<T>, done: (value: T) => void) {
     this.clearMessages();
-    request.subscribe({ next: done, error: (error) => this.fail(error) });
+    request.pipe(takeUntil(this.sessionEnded)).subscribe({ next: done, error: (error) => this.fail(error) });
   }
 
   private fail(error: unknown) {
@@ -255,17 +344,27 @@ export class Admin {
   }
 
   /** Reloads the lists, and the open job's linked résumés. */
-  private load() {
-    this.api.getCategories().subscribe({ next: (list) => this.categories.set(list), error: (e) => this.fail(e) });
-    this.api.getJobs().subscribe({
-      next: list => { this.jobs.set(list); this.jobsLoaded.set(true); },
-      error: e => { this.jobsLoaded.set(true); this.fail(e); },
+  protected load() {
+    this.loadError.set('');
+    this.loading?.unsubscribe();
+    this.loading = forkJoin({
+      categories: this.api.getCategories(), jobs: this.api.getJobs(), documents: this.api.getDocuments(),
+    }).subscribe({
+      next: data => {
+        this.categories.set(data.categories);
+        this.jobs.set(data.jobs);
+        this.documents.set(data.documents);
+        this.ready.set(true);
+      },
+      error: e => {
+        if (this.ready()) this.fail(e);
+        else this.loadError.set(errorMessage(e));
+      },
     });
-    this.api.getDocuments().subscribe({ next: (list) => this.documents.set(list), error: (e) => this.fail(e) });
     const id = this.form()?.id;
     if (id != null) {
       const revision = ++this.linkRevision;
-      this.api.getJob(id).subscribe({
+      this.api.getJob(id).pipe(takeUntil(this.sessionEnded)).subscribe({
         next: job => {
           if (this.form()?.id === job.id && revision === this.linkRevision) this.edit({ documents: job.documents });
         },
@@ -289,7 +388,8 @@ export class Admin {
     event.preventDefault();
     this.run(this.api.addCategory(this.newCategory()), (category) => {
       this.newCategory.set('');
-      this.say(`Added the category ${category.name}. Now add its jobs with its + button.`);
+      this.say(`Added ${category.name}. Choose New job to create an opening.`);
+      this.workspace.record(`Added category · ${category.name}`);
       this.load();
     });
   }
@@ -303,12 +403,14 @@ export class Admin {
     event.preventDefault();
     this.run(this.api.renameCategory(id, this.newName()), () => {
       this.renaming.set(null);
+      this.workspace.record(`Renamed category · ${this.newName()}`);
       this.load();
     });
   }
 
   deleteCategory(category: Category) {
     this.run(this.api.deleteCategory(category.id), () => {
+      this.workspace.record(`Deleted category · ${category.name}`);
       this.say(`Deleted the category ${category.name}.`);
       this.load();
     });
@@ -316,66 +418,22 @@ export class Admin {
 
   // Jobs
 
-  /**
-   * Runs `action` (open another job, start a new one, close the form) at once, or, while the
-   * open job has unsaved changes, after the admin agrees to discard them.
-   */
-  protected leave(action: () => void) {
-    if (this.dirty()) {
-      this.leaving.set(action);
-      if (this.page() !== 'jobs') this.router.navigate(['/admin/jobs']);
-      this.showPanel();
-    }
-    else action();
-  }
-
-  protected discard() {
-    const action = this.leaving();
-    this.leaving.set(null);
-    action?.();
-  }
-
   private closeForm() {
     this.form.set(null);
     this.saved.set(null);
-    this.leaving.set(null);
     this.confirmingJob.set(false);
   }
 
   newJob(category: number) {
-    this.leave(() => {
-      this.closeForm();
-      this.linkFilter.set('');
-      this.form.set({ id: null, category, title: '', description: '', documents: [] });
-      this.showPanel();
-    });
+    this.router.navigate(['/admin/jobs/new'], { queryParams: { category } });
   }
 
   openJob(id: number) {
-    if (this.form()?.id === id) return this.showPanel();
-    this.leave(() =>
-      this.run(this.api.getJob(id), (job) => {
-        this.closeForm();
-        this.linkFilter.set('');
-        const fields = { category: job.category_id, title: job.title, description: job.description };
-        this.saved.set(fields);
-        this.form.set({ id: job.id, ...fields, documents: job.documents });
-        this.showPanel();
-      }),
-    );
+    this.router.navigate(['/admin/jobs', id]);
   }
 
   close() {
-    this.leave(() => this.closeForm());
-  }
-
-  /** Brings the job panel into view when it's off screen (below the list on a phone, or scrolled past). */
-  private showPanel() {
-    setTimeout(() => {
-      const panel = this.panel()?.nativeElement;
-      const top = panel?.getBoundingClientRect().top ?? 0;
-      if (panel && (top < 0 || top > innerHeight - 120)) panel.scrollIntoView({ block: 'start' });
-    });
+    this.router.navigate(['/admin/jobs']);
   }
 
   edit(changes: Partial<JobForm>) {
@@ -384,21 +442,22 @@ export class Admin {
 
   saveJob(event: Event) {
     event.preventDefault();
+    if (this.saving() || !this.dirty()) return;
     const form = this.form()!;
+    this.saving.set(true);
     const request =
       form.id === null
         ? this.api.addJob(form.category, form.title, form.description)
         : this.api.updateJob(form.id, form.category, form.title, form.description);
-    this.run(request, (job) => {
-      if (this.form() !== form) {
-        this.load();
-        return;
-      }
+    this.run(request.pipe(finalize(() => this.saving.set(false))), (job) => {
+      this.saving.set(false);
       const fields = { category: job.category_id, title: job.title, description: job.description };
       this.saved.set(fields);
-      this.leaving.set(null);
-      this.edit({ id: job.id, ...fields });
-      this.say(form.id === null ? `Added the job ${job.title}. Now upload or tick its résumés.` : `Saved ${job.title}.`);
+      this.matches.clear(job.id);
+      this.workspace.record((form.id === null ? 'Created job · ' : 'Updated job · ') + job.title);
+      this.edit({ id: job.id, ...fields, documents: job.documents });
+      if (form.id === null) this.router.navigate(['/admin/jobs', job.id], { replaceUrl: true });
+      this.say(form.id === null ? `Added the job ${job.title}. Upload or link résumés to continue.` : `Saved ${job.title}.`);
       this.load();
     });
   }
@@ -406,7 +465,12 @@ export class Admin {
   deleteJob() {
     const form = this.form()!;
     this.run(this.api.deleteJob(form.id!), () => {
-      this.closeForm();
+      this.matches.clear(form.id!);
+      this.workspace.record(`Deleted job · ${form.title}`);
+      if (this.form()?.id === form.id) {
+        this.closeForm();
+        this.close();
+      }
       this.say(`Deleted the job ${form.title}. Its résumés are still uploaded.`);
       this.load();
     });
@@ -423,6 +487,8 @@ export class Admin {
     this.linkRevision++;
     const update = this.api.setJobDocuments(form.id!, names).pipe(finalize(() => this.linking.set(false)));
     this.run(update, (job) => {
+      this.matches.clear(job.id);
+      this.workspace.record((names.includes(name) ? 'Linked ' : 'Unlinked ') + name + ' · ' + job.title);
       if (this.form()?.id === job.id) this.edit({ documents: job.documents });
       this.load();
     });
@@ -518,8 +584,12 @@ export class Admin {
     this.setUpload(next.id, { status: 'uploading' });
     // A renamed file ("Keep both") is sent under its new name: the server saves it as the file's name.
     const file = next.name === next.file.name ? next.file : new File([next.file], next.name, { type: next.file.type });
-    this.api.upload(file, next.job).subscribe({
+    this.api.upload(file, next.job).pipe(takeUntil(this.sessionEnded)).subscribe({
       next: (result) => {
+        this.matches.clear();
+        // Replacing a file preserves the document ID, but the person may have changed.
+        this.removeStar(next.name);
+        this.workspace.record(`Uploaded · ${next.name}`);
         this.setUpload(next.id, { status: 'done', type: result.type });
         this.load();
         this.pump();
@@ -572,9 +642,17 @@ export class Admin {
     }
   }
 
+  private removeStar(name: string) {
+    const doc = this.documents().find(file => same(file.name, name));
+    if (doc) this.workspace.setStars(this.workspace.stars().filter(id => id !== String(doc.id ?? doc.name)));
+  }
+
   deleteDocument(name: string) {
     this.run(this.api.deleteDocument(name), () => {
       this.confirmingDocument.set('');
+      this.matches.clear();
+      this.removeStar(name);
+      this.workspace.record(`Deleted document · ${name}`);
       this.api.selected.update((names) => names.filter((n) => n !== name));
       if (this.api.preview()?.name === name) this.api.preview.set(null); // its file is gone
       this.say(`Deleted ${name}.`);
@@ -620,6 +698,8 @@ export class Admin {
     const choice = this.choices()[this.picked()];
     this.run(this.api.setType(name, choice.type, choice.subtype), () => {
       this.editing.set('');
+      this.matches.clear();
+      this.workspace.record(`Changed document type · ${name} · ${choice.text}`);
       this.say(`${name} is now ${choice.text}.`);
       this.load();
     });

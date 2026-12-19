@@ -3,7 +3,7 @@
   min-width: 0;
   font-size: 14px;
   color: var(--ink);
-  margin-top: 30px;
+  margin-top: 24px;
   overflow-wrap: anywhere;
 }
 header, .controls, .summary, .identity, .progress, .tools, .cell, .choices label {
@@ -12,7 +12,7 @@ header, .controls, .summary, .identity, .progress, .tools, .cell, .choices label
   gap: 12px;
 }
 header, .summary, .progress, .tools { justify-content: space-between; }
-h2 { font-size: 22px; margin: 0; letter-spacing: -.03em; }
+h2 { font-size: 18px; margin: 0; letter-spacing: -.03em; }
 button, a {
   background: none;
   border: none;
@@ -28,7 +28,7 @@ a { gap: 2px; font-size: 13px; }
 button:disabled { opacity: .45; }
 a:hover, button:enabled:hover { text-decoration: underline; }
 .action {
-  border: 1px solid #cedadd;
+  border: 1px solid #d5dfed;
   padding: 8px 12px;
   border-radius: 8px;
   color: var(--ink);
@@ -43,16 +43,16 @@ a:hover, button:enabled:hover { text-decoration: underline; }
 .evidence { margin-left: auto; font-size: 13px; }
 label, input { cursor: pointer; }
 .toggle { display: flex; align-items: center; gap: 8px; font-weight: 500; }
-input { width: 17px; height: 17px; margin: 0; flex: none; }
+input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; flex: none; }
 p { color: var(--ink-soft); }
 dialog {
   width: min(420px,94vw);
   color: var(--ink);
   border: none;
   padding: 24px;
-  border-radius: 16px;
+  border-radius: 14px;
 }
-dialog::backdrop { background: #0f252f70; backdrop-filter: blur(3px); }
+dialog::backdrop { background: #0f172a66; backdrop-filter: blur(3px); }
 .tools { margin: 18px 0 8px; }
 .choices { max-height: 50vh; overflow: auto; }
 .choices label { border-top: 1px solid var(--rule); padding-block: 12px; font-weight: 600; }
@@ -70,26 +70,26 @@ dialog::backdrop { background: #0f252f70; backdrop-filter: blur(3px); }
 table { border-spacing: 0; width: 100%; text-align: left; }
 th, td {
   background: white;
-  padding: 12px 20px;
+  padding: 12px 15px;
   vertical-align: middle;
   border-bottom: 1px solid var(--soft-rule);
 }
-th + th, td { border-left: 1px solid var(--soft-rule); min-width: 290px; max-width: 420px; }
+th + th, td { border-left: 1px solid var(--soft-rule); min-width: 245px; max-width: 420px; }
 th:first-child {
   position: sticky;
   left: 0;
   z-index: 1;
   width: 21%;
-  min-width: 208px;
-  background: #f9fbfb;
+  min-width: 182px;
+  background: #f8fafc;
 }
 thead th, thead th:first-child {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: #ecf6f3;
-  border-bottom: 1px solid #dae9e6;
-  padding-block: 20px;
+  background: #eff6ff;
+  border-bottom: 1px solid #dbeafe;
+  padding-block: 16px;
   font-size: 16px;
   letter-spacing: -.02em;
 }
@@ -106,40 +106,40 @@ thead th:first-child { z-index: 3; }
   border-radius: 50%;
   font-size: 13px;
   font-weight: 650;
-  color: #594998;
-  background: #e1ddfa;
+  color: #1d4ed8;
+  background: #dbeafe;
 }
-th:nth-child(3n) .avatar { background: #cae9e2; color: #145d54; }
-th:nth-child(3n+1) .avatar { background: #ffe7c6; color: #835321; }
-.score { letter-spacing: -.035em; font-size: 24px; color: #09594e; font-variant-numeric: tabular-nums; }
+th:nth-child(3n) .avatar { background: #eeeaff; color: #5747b9; }
+th:nth-child(3n+1) .avatar { background: #daf0ff; color: #0369a1; }
+.score { letter-spacing: -.035em; font-size: 21px; color: #1d4ed8; font-variant-numeric: tabular-nums; }
 .review { font-size: 13px; letter-spacing: 0; color: #844706; text-align: right; line-height: 1.3; min-width: 54px; }
 .error { font-size: 13px; font-weight: 500; color: var(--error); }
 .metric th, .criterion small { text-transform: capitalize; }
 small { color: var(--ink-soft); font-size: 12px; display: block; font-weight: 450; }
 .metric small { display: inline; text-transform: none; margin-left: 5px; }
 .progress { font-weight: 650; font-variant-numeric: tabular-nums; }
-.progress span { flex: 1; background: #ecf0f2; height: 7px; border-radius: 8px; }
-.progress i { display: block; background: var(--green); border-radius: 8px; height: 100%; }
-.experience .progress i { background: var(--blue); }
-.education .progress i { background: var(--gold); }
-.divider th, .divider td { background: #f2f5f6; }
+.progress span { flex: 1; background: #f1f5f9; height: 7px; border-radius: 8px; }
+.progress i { display: block; background: var(--skills); border-radius: 8px; height: 100%; }
+.experience .progress i { background: var(--experience); }
+.education .progress i { background: var(--education); }
+.divider th, .divider td { background: #f1f5f9; }
 .divider td { color: var(--ink-soft); font-size: 13px; }
 .criterion th { padding: 0; }
-.criterion th button { color: var(--ink); text-align: left; width: 100%; padding: 12px 20px; justify-content: space-between; }
+.criterion th button { color: var(--ink); text-align: left; width: 100%; padding: 12px 15px; justify-content: space-between; }
 .criterion button:hover { text-decoration: none; color: var(--accent); }
-.criterion.open td, .criterion.open th { vertical-align: top; background: #fcfdfd; }
+.criterion.open td, .criterion.open th { vertical-align: top; background: #f8fbff; }
 .criterion.open .cell { margin-top: 5px; }
 .flip { transform: rotate(180deg); }
 .status { font-weight: 550; padding: 4px 9px; border-radius: 6px; background: #eff2f5; color: #515f6e; font-size: 13px; }
 .status:enabled:hover { box-shadow: 0 0 0 1px currentColor; }
-[data-status=met] { background: #e2f5ed; color: #096149; }
+[data-status=met] { background: #e6f8eb; color: #166534; }
 [data-status=partial] { background: #fff2d7; color: #885416; }
 [data-status=unmet] { background: #fdecea; color: #a03832; }
-blockquote { margin: 12px 0 6px; line-height: 1.55; }
+blockquote { margin: 12px 0 6px; line-height: 1.55; padding-left: 10px; border-left: 2px solid #bfdbfe; color: var(--ink-soft); }
 .empty { padding: 24px; text-align: center; }
 .footnote { font-size: 13px; }
 .mobile-label, .mobile-summary { display: none; }
-@media (max-width: 740px) {
+@container (max-width: 680px) {
   :host { margin-top: 20px; }
   h2 { font-size: 18px; }
   .action { padding: 7px 9px; }
@@ -161,6 +161,6 @@ blockquote { margin: 12px 0 6px; line-height: 1.55; }
   .status { font-size: 12px; min-height: 32px; }
   .score { font-size: 20px; }
   .review { font-size: 12px; }
-  header { flex-wrap: wrap; }
+  header { flex-wrap: wrap; gap: 8px; }
 }
 mark { background: #fff0b5; color: var(--ink); font-weight: 650; border-radius: 3px; padding: 1px 0; }

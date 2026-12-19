@@ -66,6 +66,7 @@ class JobDatabaseTests(unittest.TestCase):
         self.assertEqual(jobs.get_job(33)['documents'], ['José.txt', 'offline.pdf'])
         self.assertEqual([j['documents'] for j in jobs.list_jobs()], [1, 2])
         self.assertEqual([j['id'] for j in jobs.jobs_by_document()['José.txt']], [21, 33])
+        self.assertEqual(jobs.document_ids(), ids)
         jobs.initialize()
         with jobs.database() as db:
             self.assertEqual(dict(db.execute('SELECT name, id FROM documents')), ids)
@@ -112,6 +113,7 @@ class JobDatabaseTests(unittest.TestCase):
         (self.files / name).write_text('replacement')
         jobs.register_document(name, b)
         jobs.link(b, name)
+        self.assertEqual(jobs.document_ids()[name], original)
         with jobs.database() as db:
             self.assertEqual(db.execute('SELECT id FROM documents WHERE name=?', (name,)).fetchone()[0], original)
         self.assertEqual([j['documents'] for j in jobs.list_jobs()], [1, 1])

@@ -1,25 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { registerHooks } from 'node:module';
 import test from 'node:test';
-import ts from 'typescript';
-import '@angular/compiler';
+import { hooks } from './load-typescript.mjs';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 
-// Run the component logic without a DOM. Node needs help with Angular decorators
-// and the extensionless TypeScript imports used in the app.
-const hooks = registerHooks({
-  resolve(id, ctx, next) {
-    return next(id.startsWith('.') && ctx.parentURL?.endsWith('.ts') ? id + '.ts' : id, ctx);
-  },
-  load(url, ctx, next) {
-    if (!url.endsWith('.ts')) return next(url, ctx);
-    const { outputText } = ts.transpileModule(readFileSync(new URL(url), 'utf8'), {
-      compilerOptions: { experimentalDecorators: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-    });
-    return { format: 'module', source: outputText, shortCircuit: true };
-  },
-});
 const { Api } = await import('../src/app/api.ts');
 const { SkillGrid } = await import('../src/app/chat/skill-grid.ts');
 const { Evidence } = await import('../src/app/chat/evidence.ts');

@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1220" viewBox="0 0 1200 1220" role="img" aria-labelledby="title desc">
+  <title id="title">ResumeLens · From a question to a citation</title>
+  <desc id="desc">FastAPI scopes the chat question to the job and files. The left branch shows retrieval-augmented generation for a Docker project question. Hybrid search and local reranking supply numbered evidence to OpenAI. The right branch shows a supported skill checklist, answered by scanning original files locally. Both examples refer to the same fictional résumé.</desc>
+  <defs>
+    <style>
+      text { font: 22px Arial, sans-serif; fill: #142947 }
+      .brand { font-size: 26px; font-weight: 700; letter-spacing: -1px }
+      .title { font-size: 45px; font-weight: 700; letter-spacing: -1.6px }
+      .label { font-size: 17px; letter-spacing: 1.6px; font-weight: 700 }
+      .head { font-size: 25px; font-weight: 700; letter-spacing: -.45px }
+      .sub { font-size: 21px; fill: #435a78 }
+      .mono { font: 19px 'SFMono-Regular', Consolas, monospace }
+      .blue { fill: #2057c5 }
+      .teal { fill: #086a63 }
+      .white { fill: white }
+      .num { fill: white; text-anchor: middle; font-size: 21px; font-weight: 700 }
+      .line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
+    </style>
+    <g id="next" class="line" stroke="#5083dc">
+      <path d="M0 0v38m-7-7 7 7 7-7"/>
+    </g>
+    <g id="hit">
+      <circle cx="12" cy="12" r="12" fill="#dcf6ec"/>
+      <path d="m6 12 4 4 8-9" class="line" stroke="#08836e"/>
+    </g>
+  </defs>
+  <rect width="1200" height="1220" fill="#f6f9ff"/>
+  <!-- Identity and shared request -->
+  <rect x="44" y="32" width="42" height="42" rx="12" fill="#2563eb"/>
+  <path d="M71 51a9 9 0 1 1-18 0 9 9 0 1 1 18 0m-2 7 8 8M59 49h6m-6 4h4" stroke="white" class="line"/>
+  <text class="brand" x="99" y="62">Resume<tspan class="blue">Lens</tspan></text>
+  <text class="label blue" x="1156" y="60" text-anchor="end">RETRIEVAL-AUGMENTED GENERATION</text>
+  <text class="title" x="44" y="134">From a question to a citation</text>
+  <rect x="44" y="168" width="1112" height="116" rx="18" fill="#152e53"/>
+  <text x="74" y="213" class="head white">Which files can this question use?</text>
+  <text x="74" y="251" class="white">FastAPI applies the job and file filters, then checks for a supported skill list.</text>
+  <text x="1126" y="212" class="mono white" text-anchor="end">POST /api/ask</text>
+  <path d="M600 284v24H389v25m-7-7 7 7 7-7" class="line" stroke="#5083dc"/>
+  <path d="M600 308h356v25m-7-7 7 7 7-7" class="line" stroke="#3b948d"/>
+  <!-- RAG branch. The numbered steps are in execution order. -->
+  <rect x="44" y="345" width="690" height="116" rx="17" fill="#205bd4"/>
+  <text x="72" y="387" class="label white">OPEN QUESTION  /  RAG</text>
+  <text x="72" y="430" class="head white">“What did Alex build with Docker?”</text>
+  <rect x="44" y="480" width="690" height="578" rx="17" fill="white" stroke="#c8daf8" stroke-width="2"/>
+  <g transform="translate(88 526)">
+    <circle r="21" fill="#2563eb"/>
+    <text y="7" class="num">1</text>
+    <text x="42" y="8" class="head blue">Retrieve</text>
+    <text x="42" y="46" class="sub">Qdrant combines semantic search with BM25</text>
+    <text x="42" y="75" class="sub">keyword matches. A local model reranks up to</text>
+    <text x="42" y="104" class="sub">20 passages against the question.</text>
+    <use href="#next" y="112"/>
+  </g>
+  <g transform="translate(88 705)">
+    <circle r="21" fill="#2563eb"/>
+    <text y="7" class="num">2</text>
+    <text x="42" y="8" class="head blue">Augment</text>
+    <text x="42" y="46" class="sub">FastAPI selects up to five results, expands short</text>
+    <text x="42" y="75" class="sub">files and groups passages by file and page. It adds</text>
+    <text x="42" y="104" class="sub">numbered sources and job context to the prompt.</text>
+    <use href="#next" y="112"/>
+  </g>
+  <g transform="translate(88 884)">
+    <circle r="21" fill="#2563eb"/>
+    <text y="7" class="num">3</text>
+    <text x="42" y="8" class="head blue">Generate</text>
+    <text x="42" y="46" class="sub">OpenAI writes the answer from those sources.</text>
+    <text x="42" y="75" class="sub">FastAPI streams it to the recruiter.</text>
+    <rect x="-17" y="98" width="636" height="54" rx="10" fill="#ecf3ff"/>
+    <text x="0" y="132" font-weight="bold">Alex built a Web API for inventory reports. <tspan class="blue" font-weight="700">[1]</tspan></text>
+  </g>
+  <!-- Local checklist branch -->
+  <rect x="756" y="345" width="400" height="116" rx="17" fill="#0d6e68"/>
+  <text x="782" y="381" class="label white">SKILL LIST  /  LOCAL SCAN</text>
+  <text x="782" y="417" class="head white">“Who mentions Git,</text>
+  <text x="794" y="446" class="head white">APIs and Docker?”</text>
+  <rect x="756" y="480" width="400" height="578" rx="17" fill="white" stroke="#c1e3dd" stroke-width="2"/>
+  <text x="782" y="534" class="head teal">Read every page</text>
+  <text x="782" y="572" class="sub">Python checks each readable</text>
+  <text x="782" y="601" class="sub">résumé in scope for the named</text>
+  <text x="782" y="630" class="sub">skills. It keeps the passages</text>
+  <text x="782" y="659" class="sub">that support each mention.</text>
+  <path d="M782 695h348" stroke="#d8e6ef" stroke-width="2"/>
+  <text x="782" y="742" class="head">Alex Rivera</text>
+  <g transform="translate(782 772)">
+    <use href="#hit"/><text x="39" y="20">Git</text>
+    <use href="#hit" y="45"/><text x="39" y="65">APIs <tspan class="sub">· Web API</tspan></text>
+    <use href="#hit" y="90"/><text x="39" y="110">Docker</text>
+  </g>
+  <text x="782" y="935" class="sub">Select a skill to inspect the</text>
+  <text x="782" y="964" class="sub">matching text.</text>
+  <rect x="780" y="982" width="352" height="54" rx="10" fill="#e6f7f3"/>
+  <text x="956" y="1016" class="teal" text-anchor="middle">No RAG or OpenAI call</text>
+  <!-- The same original passage can support both kinds of answer. -->
+  <rect x="44" y="1081" width="1112" height="109" rx="17" fill="#e5efff"/>
+  <text x="72" y="1122" class="label blue">[1]  ORIGINAL PASSAGE  /  ALEX.TXT</text>
+  <text x="1128" y="1122" class="label blue" text-anchor="end">FICTIONAL EXAMPLE</text>
+  <text x="72" y="1162">“Skills include Git and Docker. Built a Web API for inventory reports and packaged it with Docker.”</text>
+</svg>

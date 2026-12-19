@@ -1,570 +1,438 @@
-@let compact = signedIn() && page() === 'matching';
-<div class="chrome">
-  @if (compact) {
-    <a routerLink="/admin/overview" class="brand">
-      <span><match-icon name="questions" [size]="21" /></span>Recruitment admin
-    </a>
-  }
-  <header class="top">
-    <a class="back" href="/" (click)="back($event)">
-      @if (compact) { <match-icon name="questions" /> Questions } @else { ← Back to questions }
-    </a>
-    @if (signedIn()) {
-      <button type="button" class="secondary small" (click)="signOutButton()">
-        @if (compact) { <match-icon name="logout" /> } Sign out
-      </button>
-    }
-  </header>
-  @if (signedIn()) {
-    @if (!compact) {
-      <div class="intro banner">
-        <span>ResumeLens</span>
-        <h1>Recruitment admin</h1>
-      </div>
-    }
-    <nav class="views" aria-label="Recruitment tools">
-      @for (item of pages; track item.path) {
-        <a [href]="'/admin/' + item.path" [attr.aria-current]="page() === item.path ? 'page' : null"
-           (click)="navigate($event, item.path)">{{ item.label }}</a>
-      }
-    </nav>
-  }
-</div>
-
 @if (!signedIn()) {
-  <main class="entry">
-    <div class="intro">
-      <span>ResumeLens</span>
-      <h1>Recruitment admin</h1>
-      <p>Manage job openings, organize résumés and keep your document library up to date.</p>
+  <main class="login">
+    <div class="login-card">
+      <a class="logo" routerLink="/"><img src="/resumelens.svg" width="36" height="36" alt=""><span>Resume<b>Lens</b></span></a>
+      <h1>Admin sign in</h1>
+      <p>Manage job openings, résumés and candidate reviews.</p>
+      <form (submit)="$event.preventDefault(); signIn(password())">
+        <label for="password">Admin password</label>
+        <div class="secret">
+          <input id="password" [type]="reveal() ? 'text' : 'password'" autocomplete="current-password"
+            [value]="password()" (input)="password.set($any($event.target).value)" [disabled]="checking()" required />
+          <button type="button" class="text-link" (click)="reveal.set(!reveal())">{{ reveal() ? 'Hide' : 'Show' }}</button>
+        </div>
+        @if (error()) { <p class="invalid" role="alert">{{ error() }}</p> }
+        <button class="action solid" type="submit" [disabled]="checking() || !password()">
+          {{ checking() ? 'Signing in…' : 'Sign in' }} <match-icon name="arrow" />
+        </button>
+      </form>
+      <a class="text-link" routerLink="/">Back to chat</a>
     </div>
-    <form class="sign-in" (submit)="$event.preventDefault(); signIn(password())">
-      <h2>Admin sign in</h2>
-      <p class="hint">Enter your password to manage jobs and documents.</p>
-      <label for="password">Admin password</label>
-      <div class="secret">
-        <input id="password" [type]="reveal() ? 'text' : 'password'" autocomplete="current-password"
-          [value]="password()" (input)="password.set($any($event.target).value)" />
-        <button type="button" class="link" (click)="reveal.set(!reveal())"
-          [attr.aria-label]="reveal() ? 'Hide password' : 'Show password'">{{ reveal() ? 'Hide' : 'Show' }}</button>
-      </div>
-      <button type="submit" class="primary" [disabled]="!password() || checking()">
-        {{ checking() ? 'Signing in…' : 'Sign in →' }}
-      </button>
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
-    </form>
   </main>
 } @else {
-  @if (page() === 'overview') {
-    <main class="dashboard">
-      <h2>Workspace overview</h2>
-          <dl class="stats">
-            <div>
-              <dt>Categories</dt>
-              <dd>{{ categories().length }}</dd>
-            </div>
-            <div>
-              <dt>Jobs</dt>
-              <dd>{{ jobs().length }}</dd>
-            </div>
-            <div>
-              <dt>Documents</dt>
-              <dd>{{ documents().length }}</dd>
-            </div>
-            <div [class.attention]="unlinked()">
-              <dt>Unlinked files</dt>
-              <dd>{{ unlinked() }}</dd>
-            </div>
-          </dl>
-      <div class="shortcuts">
-        <a routerLink="/admin/jobs">
-          <strong>Manage jobs →</strong>
-          <span>Create categories, edit job descriptions and link résumés.</span>
-        </a>
-        <a routerLink="/admin/documents" (click)="onlyUnlinked.set(false); documentFilter.set('')">
-          <strong>Document library →</strong>
-          <span>Upload files, check document types and see where each file is used.</span>
-        </a>
-        <a routerLink="/admin/matching">
-          <strong>Compare candidates →</strong>
-          <span>Adjust scoring weights and review evidence side by side.</span>
-        </a>
-      </div>
-      @if (unlinked()) {
-        <a routerLink="/admin/documents" (click)="onlyUnlinked.set(true); documentFilter.set('')">Review unlinked files ({{ unlinked() }}) →</a>
-      }
-    </main>
-  } @else if (page() === 'matching') {
-    @if (!jobsLoaded()) {
-      <p class="panel" role="status">Loading jobs…</p>
-    } @else if (uploading()) {
-      <p role="status">Wait for uploads to finish before comparing candidates.</p>
-    } @else if (initialMatch(); as id) {
-      <app-matching [jobs]="jobs()" [initialId]="id" [documents]="documents()"
-        (manage)="goToJob($event)" (expired)="signOut()" />
-    } @else {
-      <p class="panel">Create a job and link résumés to start comparing candidates. <a routerLink="/admin/jobs">Manage jobs →</a></p>
-    }
-  } @else if (page() === 'jobs') {
-  <div class="columns">
-    <nav class="tree" aria-label="Categories and jobs">
-      <div class="tree-head">
-        <h2>Jobs <span class="count">{{ jobs().length }}</span></h2>
-        @if (categories().length) {
-          <button type="button" class="primary small" (click)="newJob(categories()[0].id)">+ New job</button>
+  <admin-shell [page]="page()" [candidates]="candidates()" [jobs]="jobs()" [selectedJob]="initialMatch()"
+    [shortlistCount]="shortlist().length" (logout)="signOutButton()">
+    <div class="heading">
+      <div>
+        <h1>{{ title() }}</h1>
+        @if (page() === 'dashboard') {
+          <span class="today"><match-icon name="calendar" [size]="15" /> {{ today | date:'EEEE, MMMM d, y' }}</span>
         }
       </div>
-
-      @if (categories().length) {
-        <input type="search" class="job-search" placeholder="Find a job or category" aria-label="Find a job or category"
-          [value]="jobFilter()" (input)="jobFilter.set($any($event.target).value)" />
-      }
-      <div class="tree-body">
-        @for (category of tree(); track category.id) {
-          <section class="category">
-            @if (renaming() === category.id) {
-              <form class="inline" (submit)="rename($event, category.id)">
-                <input
-                  aria-label="Category name"
-                  [value]="newName()"
-                  (input)="newName.set($any($event.target).value)"
-                  (keydown.escape)="renaming.set(null)"
-                />
-                <button type="submit" class="primary small" [disabled]="!newName().trim()">Save</button>
-                <button type="button" class="link" (click)="renaming.set(null)">Cancel</button>
-              </form>
-            } @else {
-              <div class="category-head">
-                <h3>{{ category.name }}</h3>
-                <button
-                  type="button"
-                  class="icon"
-                  (click)="newJob(category.id)"
-                  [attr.aria-label]="'New job in ' + category.name"
-                  title="New job in this category"
-                >
-                  +
-                </button>
-                <button
-                  type="button"
-                  class="icon"
-                  (click)="startRename(category)"
-                  [attr.aria-label]="'Rename ' + category.name"
-                  title="Rename"
-                >
-                  ✎
-                </button>
-                <button
-                  type="button"
-                  class="icon delete"
-                  (click)="deleteCategory(category)"
-                  [disabled]="category.jobs > 0"
-                  [attr.aria-label]="'Delete ' + category.name"
-                  [title]="category.jobs ? 'Move or delete its jobs first' : 'Delete'"
-                >
-                  ✕
-                </button>
-              </div>
-            }
-            <ul class="job-list">
-              @for (job of category.list; track job.id) {
-                <li>
-                  <button
-                    type="button"
-                    class="job"
-                    [class.open]="form()?.id === job.id"
-                    [attr.aria-current]="form()?.id === job.id ? 'true' : null"
-                    (click)="openJob(job.id)"
-                  >
-                    <span class="job-title">{{ job.title }}</span>
-                    <span
-                      class="badge"
-                      [class.zero]="!job.documents"
-                      [attr.aria-label]="job.documents + (job.documents === 1 ? ' résumé' : ' résumés')"
-                      [title]="job.documents + (job.documents === 1 ? ' résumé' : ' résumés')"
-                    >
-                      {{ job.documents }}
-                    </span>
-                  </button>
-                </li>
-              } @empty {
-                <li class="empty small">No jobs yet.</li>
-              }
-            </ul>
-          </section>
-        } @empty {
-          <p class="empty">{{ categories().length ? 'No matching jobs or categories.' : 'Add your first category below.' }}</p>
-        }
-      </div>
-
-      <form class="inline new-category" (submit)="addCategory($event)">
-        <input
-          aria-label="New category name"
-          placeholder="New category, e.g. DevOps"
-          [value]="newCategory()"
-          (input)="newCategory.set($any($event.target).value)"
-        />
-        <button type="submit" class="secondary small" [disabled]="!newCategory().trim()">Add</button>
-      </form>
-    </nav>
-
-    <section class="panel" #panel aria-label="The open job">
-      @if (form(); as job) {
-        <form class="job-form" (submit)="saveJob($event)">
-          <div class="panel-head">
-            <div>
-              <p class="eyebrow">{{ job.id === null ? 'New job' : 'Edit job' }}</p>
-              <h2>{{ job.title.trim() || 'Untitled job' }}</h2>
-            </div>
-            @if (job.id && job.documents.length) {
-              <button type="button" class="secondary small compare" (click)="compare()" [disabled]="!!uploading()">Compare candidates</button>
-            }
-            <button type="button" class="icon close" (click)="close()" aria-label="Close the job" title="Close">✕</button>
-          </div>
-
-          @if (leaving()) {
-            <div class="confirm" role="alert">
-              <span>Discard your changes to this job?</span>
-              <button type="button" class="danger small" (click)="discard()">Discard</button>
-              <button type="button" class="link" (click)="leaving.set(null)">Keep editing</button>
-            </div>
-          }
-
-          <div class="fields">
-            <label>
-              Category
-              <select (change)="edit({ category: +$any($event.target).value })">
-                @for (category of categories(); track category.id) {
-                  <option [value]="category.id" [selected]="category.id === job.category">{{ category.name }}</option>
-                }
-              </select>
-            </label>
-            <label>
-              Title
-              <input [value]="job.title" (input)="edit({ title: $any($event.target).value })" placeholder="e.g. Software Developer" />
-            </label>
-          </div>
-          <label>
-            Job description
-            <textarea
-              rows="7"
-              [value]="job.description"
-              (input)="edit({ description: $any($event.target).value })"
-              placeholder="Paste the description: about the role, duties, essential and preferred qualifications."
-            ></textarea>
-          </label>
-
-          <div class="actions">
-            <button type="submit" class="primary" [disabled]="!dirty() || !job.title.trim() || !job.description.trim()">
-              {{ job.id === null ? 'Add job' : 'Save changes' }}
-            </button>
-            @if (dirty()) {
-              <span class="unsaved">Unsaved changes</span>
-            } @else if (job.id !== null) {
-              <span class="saved">All changes saved</span>
-            }
-            @if (job.id !== null) {
-              @if (confirmingJob()) {
-                <span class="confirm end" role="group" aria-label="Confirm delete">
-                  Delete this job? Its résumés stay uploaded.
-                  <button type="button" class="danger small" (click)="deleteJob()">Delete job</button>
-                  <button type="button" class="link" (click)="confirmingJob.set(false)">Keep</button>
-                </span>
-              } @else {
-                <button type="button" class="link danger-link" (click)="confirmingJob.set(true)">Delete job</button>
-              }
-            }
-          </div>
-        </form>
-
-        @if (job.id !== null) {
-          <section class="links">
-            <div class="section-head">
-              <h3>
-                Résumés for this job
-                <span class="count">{{ job.documents.length }} linked</span>
-              </h3>
-            </div>
-            <label
-              class="drop"
-              [class.dragging]="dragging() === 'job'"
-              [class.busy]="uploading()"
-              (dragover)="$event.preventDefault(); dragging.set('job')"
-              (dragleave)="dragging.set('')"
-              (drop)="onDrop($event, job.id)"
-            >
-              <input
-                class="visually-hidden"
-                type="file"
-                multiple
-                accept=".pdf,.docx,.txt,.md"
-                (change)="onPick($event, job.id)"
-              />
-              <span class="drop-icon" aria-hidden="true">↑</span>
-              <span class="drop-text">
-                <span class="drop-title">
-                  {{ uploading() ? 'Uploading ' + uploading() + '…' : 'Upload new résumés' }}
-                </span>
-                <span class="drop-hint">Drop files here or click to choose. Each is linked to {{ job.title }}.</span>
-              </span>
-            </label>
-            <ng-container *ngTemplateOutlet="queueList; context: { $implicit: job.id }" />
-
-            <div class="list-tools">
-              <p class="hint">Or tick résumés already uploaded. A tick links or unlinks at once.</p>
-              @if (documents().length || documentFilter() || onlyUnlinked()) {
-                <input
-                  type="search"
-                  class="filter"
-                  aria-label="Filter documents"
-                  placeholder="Filter by name, person or role"
-                  [value]="linkFilter()"
-                  (input)="linkFilter.set($any($event.target).value)"
-                />
-              }
-            </div>
-            <ul class="checklist">
-              @for (document of linkable(); track document.name) {
-                <li>
-                  <label [class.linked]="job.documents.includes(document.name)">
-                    <input
-                      type="checkbox"
-                      [checked]="job.documents.includes(document.name)"
-                      [disabled]="linking() || !!uploading()"
-                      (change)="toggleLink(document.name)"
-                    />
-                    <span class="file">
-                      <span class="name" [title]="document.name">{{ document.name }}</span>
-                      @if (summary(document)) {
-                        <span class="details" [title]="detailsTitle(document)">{{ summary(document) }}</span>
-                      }
-                    </span>
-                    <span class="pill">{{ typeText(document) }}</span>
-                  </label>
-                </li>
-              } @empty {
-                <li class="empty">{{ documents().length ? 'No document matches the filter.' : 'No documents uploaded yet.' }}</li>
-              }
-            </ul>
-          </section>
-        }
-      } @else {
-        <div class="overview">
-          <h2>Manage jobs</h2>
-          @if (!jobs().length) {
-          <ol class="steps">
-            <li>Add a category below Jobs, such as IT or Finance.</li>
-            <li>Add a job to it with <strong>+</strong> and paste its description.</li>
-            <li>Upload its résumés, or tick ones already uploaded.</li>
-          </ol>
+      @if (page() === 'dashboard' && ready()) {
+        <div class="quick">
+          @if (categories().length) {
+            <button type="button" class="action" (click)="newJob(categories()[0].id)"><match-icon name="add" /> New job</button>
           } @else {
-            <p class="hint">Select a job to edit its description or manage linked résumés.</p>
+            <a class="action" routerLink="/admin/categories"><match-icon name="add" /> Add category</a>
           }
-          <button type="button" class="secondary" routerLink="/admin/documents">
-            Open document library →
-          </button>
+          <button type="button" class="action solid" (click)="picker.click()"><match-icon name="upload" /> Upload résumés</button>
+          <input hidden #picker type="file" multiple accept=".pdf,.docx,.txt,.md" (change)="dashboardUpload($event)" />
         </div>
       }
-    </section>
-  </div>
-
-  } @else {
-  <section class="all-documents" aria-labelledby="all-documents">
-    <div class="section-head">
-      <h2 id="all-documents">Document library</h2>
-      <span class="file-total" aria-live="polite">{{ listed().length === documents().length ? '' : listed().length + ' of ' }}{{ documents().length }} {{ documents().length === 1 ? 'file' : 'files' }}</span>
-      @if (documents().length || documentFilter() || onlyUnlinked()) {
-        <label class="unlinked"><input type="checkbox" [checked]="onlyUnlinked()"
-          (change)="onlyUnlinked.set($any($event.target).checked)" /> Unlinked only ({{ unlinked() }})</label>
-        <input
-          type="search"
-          class="filter"
-          aria-label="Filter documents"
-          placeholder="Filter by name, person, role or type"
-          [value]="documentFilter()"
-          (input)="documentFilter.set($any($event.target).value)"
-        />
-      }
     </div>
-    <label
-      class="drop"
-      [class.dragging]="dragging() === 'all'"
-      [class.busy]="uploading()"
-      (dragover)="$event.preventDefault(); dragging.set('all')"
-      (dragleave)="dragging.set('')"
-      (drop)="onDrop($event, null)"
-    >
-      <input
-        class="visually-hidden"
-        type="file"
-        multiple
-        accept=".pdf,.docx,.txt,.md"
-        (change)="onPick($event, null)"
-      />
-      <span class="drop-icon" aria-hidden="true">↑</span>
-      <span class="drop-text">
-        <span class="drop-title">{{ uploading() ? 'Uploading ' + uploading() + '…' : 'Upload documents' }}</span>
-        <span class="drop-hint">Not linked to any job. PDF, Word, text or Markdown, up to 20&nbsp;MB each.</span>
-      </span>
-    </label>
-    <ng-container *ngTemplateOutlet="queueList; context: { $implicit: null }" />
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">File</th>
-            <th scope="col">Type</th>
-            <th scope="col">Jobs</th>
-            <th scope="col"><span class="visually-hidden">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (document of listed(); track document.name) {
-            @let name = document.name;
-            <tr [class.active]="editing() === name || confirmingDocument() === name">
-              <td class="file-cell">
-                <div class="file">
-                  <span class="name" [title]="name">{{ name }}</span>
-                  @if (summary(document)) {
-                    <span class="details" [title]="detailsTitle(document)">{{ summary(document) }}</span>
+
+    @if (loadError()) {
+      <p class="status" role="alert">{{ loadError() }} <button type="button" class="text-link" (click)="load()">Try again</button></p>
+    } @else if (!ready()) {
+      <p class="status" role="status">Loading workspace…</p>
+    } @else if (page() === 'dashboard') {
+      <app-dashboard [documents]="documents()" [candidates]="candidates()" [jobs]="jobs()"
+        [shortlist]="shortlist()" (star)="toggleShortlist($event)" />
+    } @else if (page() === 'candidates' || page() === 'shortlisted') {
+      <app-candidates [documents]="documents()" [jobs]="jobs()" [candidateId]="routeId()"
+        [shortlistOnly]="page() === 'shortlisted'" [shortlist]="shortlist()" (star)="toggleShortlist($event)" />
+    } @else if (page() === 'matching' || page() === 'compare') {
+      @if (uploading()) {
+        <p class="status" role="status">Wait for uploads to finish before comparing candidates.</p>
+      } @else if (missingMatch()) {
+        <p class="status" role="alert">This job is unavailable. <a [routerLink]="['/admin',page()]">Choose another job</a></p>
+      } @else if (initialMatch(); as id) {
+        <app-matching [jobs]="jobs()" [initialId]="id" [documents]="documents()" [mode]="page() === 'compare' ? 'compare' : 'matching'"
+          (jobChange)="showMatch($event)" (manage)="openJob($event)" (expired)="signOut()" (viewComparison)="showMatch($event, 'compare')" />
+      } @else {
+        <p class="status">Create a job and link résumés to start comparing candidates. <a routerLink="/admin/jobs">Manage jobs</a></p>
+      }
+    } @else if (page() === 'settings') {
+      <section class="preferences">
+        <h2>Workspace preferences</h2>
+        <label>
+          <span>Compact sidebar<small>Show only icons on larger screens.</small></span>
+          <input type="checkbox" role="switch" [checked]="workspace.collapsed()" (change)="workspace.setCollapsed($any($event.target).checked)" />
+        </label>
+        <label>
+          <span>Recent candidates<small>Number of rows shown on the dashboard.</small></span>
+          <select [value]="workspace.rowCount()" (change)="workspace.setRowCount(+$any($event.target).value)">
+            <option value="3">3</option><option value="5">5</option><option value="10">10</option>
+          </select>
+        </label>
+        <p>Preferences are saved on this browser. Your shortlist is kept in this tab until you sign out or close it.</p>
+      </section>
+    } @else if (page() === 'activity') {
+      <section class="preferences">
+        <h2>Session activity</h2>
+        <p>Changes made in this tab since you last opened or refreshed the app.</p>
+        <ol>
+          @for (event of workspace.events(); track event) {
+            <li><match-icon name="clock" /><span>{{ event.message }}</span><time>{{ event.at | date:'shortTime' }}</time></li>
+          }
+        </ol>
+      </section>
+    } @else if (page() === 'jobs' && routeId() && !form()) {
+      @if (jobError()) {
+        <p class="status" role="alert">{{ jobError() }} <a routerLink="/admin/jobs">Back to jobs</a></p>
+      } @else if (routeId() === 'new' && !categories().length) {
+        <p class="status"><a routerLink="/admin/categories">Add a category</a> before creating your first job.</p>
+      } @else {
+        <p class="status" role="status">Loading job…</p>
+      }
+    } @else {
+      <div class="library">
+        @if (page() === 'jobs' && !routeId()) {
+          <section class="sheet" aria-label="Job openings">
+            <div class="tools">
+              <label class="find">
+                <match-icon name="search" />
+                <input type="search" placeholder="Search jobs or categories" aria-label="Search jobs or categories"
+                  [value]="jobFilter()" (input)="jobFilter.set($any($event.target).value)" />
+              </label>
+              <span class="meta" aria-live="polite">{{ visibleJobs().length }} {{ visibleJobs().length === 1 ? 'job' : 'jobs' }}</span>
+              @if (categories().length) {
+                <button class="primary push" type="button" (click)="newJob(categories()[0].id)">
+                  <match-icon name="add" /> New job
+                </button>
+              } @else {
+                <a class="primary push" routerLink="/admin/categories"><match-icon name="add" /> Add category</a>
+              }
+            </div>
+            @if (visibleJobs().length) {
+              <div class="opening columns" aria-hidden="true">
+                <span>Job title</span><span>Category</span><span>Linked résumés</span>
+              </div>
+            }
+            @for (job of visibleJobs(); track job.id) {
+              <button type="button" class="opening" (click)="openJob(job.id)">
+                <span class="subject"><span class="tile"><match-icon name="jobs" [size]="18" /></span>{{ job.title }}</span>
+                <span class="category-name">{{ job.category }}</span>
+                <span class="total">
+                  <match-icon name="people" [size]="16" />
+                  {{ job.documents }}<span class="visually-hidden">{{ job.documents === 1 ? 'résumé' : 'résumés' }}</span>
+                </span>
+                <match-icon name="right" />
+              </button>
+            } @empty {
+              <div class="blank">
+                @if (jobFilter()) {
+                  No jobs match your search.
+                  <button type="button" class="link" (click)="jobFilter.set('')">Clear search</button>
+                } @else {
+                  {{ categories().length ? 'Create a job to start linking résumés.' : 'Add your first category before creating a job.' }}
+                }
+              </div>
+            }
+          </section>
+        } @else if (page() === 'categories') {
+          <section class="sheet" aria-label="Job categories">
+            <form class="tools" (submit)="addCategory($event)">
+              <input aria-label="New category name" class="category-input" placeholder="Category name, e.g. Engineering"
+                [value]="newCategory()" (input)="newCategory.set($any($event.target).value)" />
+              <button type="submit" class="primary" [disabled]="!newCategory().trim()">
+                <match-icon name="add" /> Add category
+              </button>
+            </form>
+            @for (category of categories(); track category.id) {
+              @if (renaming() === category.id) {
+                <form class="tools category" (submit)="rename($event, category.id)">
+                  <input aria-label="Category name" class="category-input" [value]="newName()"
+                    (input)="newName.set($any($event.target).value)" (keydown.escape)="renaming.set(null)" />
+                  <button type="submit" class="primary" [disabled]="!newName().trim()">Save</button>
+                  <button type="button" class="link" (click)="renaming.set(null)">Cancel</button>
+                </form>
+              } @else {
+                <div class="tools category">
+                  <div class="subject">
+                    <span class="tile"><match-icon name="categories" /></span>
+                    <span>{{ category.name }}
+                      <span class="meta">{{ category.jobs }} {{ category.jobs === 1 ? 'job' : 'jobs' }}</span>
+                    </span>
+                  </div>
+                  <div class="options push">
+                    <button type="button" class="link" (click)="newJob(category.id)" [attr.aria-label]="'New job in ' + category.name">
+                      <match-icon name="add" [size]="15" /> New job
+                    </button>
+                    <button type="button" class="icon" (click)="startRename(category)"
+                      [attr.aria-label]="'Rename ' + category.name" title="Rename">
+                      <match-icon name="edit" />
+                    </button>
+                    <button type="button" class="icon delete" (click)="deleteCategory(category)"
+                      [disabled]="category.jobs > 0" [attr.aria-label]="'Delete ' + category.name"
+                      [title]="category.jobs ? 'Move or delete its jobs first' : 'Delete empty category'">
+                      <match-icon name="trash" />
+                    </button>
+                  </div>
+                </div>
+              }
+            } @empty {
+              <div class="blank">Group related jobs by adding your first category.</div>
+            }
+          </section>
+        } @else if (page() === 'jobs') {
+          @if (form(); as job) {
+            <div class="tools job-nav">
+              <button type="button" class="link" (click)="close()"><match-icon name="arrow" /> All jobs</button>
+              @if (job.id && job.documents.length) {
+                <button type="button" class="secondary push" (click)="compare()" [disabled]="saving() || linking() || !!uploading()">
+                  <match-icon name="compare" /> Compare candidates
+                </button>
+              }
+            </div>
+            <div class="editor" [class.creating]="job.id === null">
+              <form class="sheet padded" [attr.inert]="saving() ? '' : null" [attr.aria-busy]="saving()" (submit)="saveJob($event)">
+                <h2>Role information</h2>
+                <label class="field">Job title
+                  <input [value]="job.title" (input)="edit({ title: $any($event.target).value })" placeholder="e.g. Software Engineer" />
+                </label>
+                <label class="field">Category
+                  <select (change)="edit({ category: +$any($event.target).value })">
+                    @for (category of categories(); track category.id) {
+                      <option [value]="category.id" [selected]="category.id === job.category">{{ category.name }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="field">Job description
+                  <textarea rows="9" [value]="job.description" (input)="edit({ description: $any($event.target).value })"
+                    placeholder="Describe the role, responsibilities and required qualifications."></textarea>
+                </label>
+                <div class="options">
+                  <button type="submit" class="primary" [disabled]="saving() || linking() || !dirty() || !job.title.trim() || !job.description.trim()">
+                    {{ saving() ? 'Saving…' : job.id === null ? 'Create job' : 'Save changes' }}
+                  </button>
+                  @if (dirty()) {
+                    <span class="meta">Unsaved changes</span>
+                  }
+                  @if (job.id !== null && !confirmingJob()) {
+                    <button type="button" class="link delete push" (click)="confirmingJob.set(true)">Delete job</button>
                   }
                 </div>
-              </td>
-              <td class="type-cell">
-                <span class="pill" [class.muted]="!document.type">{{ typeText(document) }}</span>
-              </td>
-              <td class="jobs-cell">
-                @for (job of document.jobs; track job.id) {
-                  <button type="button" class="job-chip" (click)="goToJob(job.id)" [title]="'Open ' + job.title">
-                    {{ job.title }}
-                  </button>
-                } @empty {
-                  <span class="none">No job</span>
+                @if (job.id === null) {
+                  <span class="meta">After creating the job, you can link existing résumés or upload new ones.</span>
+                } @else if (confirmingJob()) {
+                  <div class="options confirm" role="group" aria-label="Confirm delete">
+                    <span>Delete this job? Its résumés will stay in the library.</span>
+                    <button type="button" class="danger" (click)="deleteJob()">Delete job</button>
+                    <button type="button" class="link" (click)="confirmingJob.set(false)">Keep</button>
+                  </div>
                 }
-              </td>
-              <td class="row-actions">
-                <button
-                  type="button"
-                  class="icon"
-                  (click)="toggleEditing(document)"
-                  [attr.aria-expanded]="editing() === name"
-                  [attr.aria-label]="'Change the type of ' + name"
-                  title="Change type"
-                >
-                  ✎
-                </button>
-                <button
-                  type="button"
-                  class="icon delete"
-                  (click)="confirmDelete(name)"
-                  [attr.aria-label]="'Delete ' + name"
-                  title="Delete"
-                >
-                  ✕
-                </button>
-              </td>
-            </tr>
-            @if (editing() === name) {
-              <tr class="subrow">
-                <td colspan="4">
-                  <div class="subrow-body">
-                    <label>
-                      Type
-                      <select (change)="picked.set(+$any($event.target).value)" (keydown.escape)="editing.set('')">
-                        @if (picked() < 0) {
-                          <option value="-1" disabled selected>Choose a type</option>
-                        }
-                        @for (choice of choices(); track choice.text; let i = $index) {
-                          <option [value]="i" [selected]="i === picked()">{{ choice.text }}</option>
-                        }
-                      </select>
+              </form>
+
+              @if (job.id !== null) {
+                <section class="sheet padded">
+                  <h2>Résumés <span class="pill">{{ job.documents.length }} linked</span></h2>
+                  <ng-container *ngTemplateOutlet="dropZone; context: { $implicit: job.id }" />
+                  @if (documents().length) {
+                    <label class="find">
+                      <match-icon name="search" />
+                      <input type="search" aria-label="Search uploaded résumés" placeholder="Search by name, file or role"
+                        [value]="linkFilter()" (input)="linkFilter.set($any($event.target).value)" />
                     </label>
-                    <button type="button" class="primary small" [disabled]="!canSave(document)" (click)="saveType(name)">Save</button>
-                    <button type="button" class="link" (click)="editing.set('')">Cancel</button>
-                  </div>
-                </td>
-              </tr>
-            }
-            @if (confirmingDocument() === name) {
-              <tr class="subrow">
-                <td colspan="4">
-                  <div class="subrow-body confirm" role="group" aria-label="Confirm delete">
-                    <span>Delete {{ name }} for good? It's removed from search and from every job.</span>
-                    <button type="button" class="danger small" (click)="deleteDocument(name)">Delete</button>
-                    <button type="button" class="link" (click)="confirmingDocument.set('')">Keep</button>
-                  </div>
-                </td>
-              </tr>
-            }
-          } @empty {
-            <tr>
-              <td colspan="4" class="empty">{{ documents().length ? 'No document matches the filter.' : 'No documents yet.' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  }
-
-  <!-- The files being uploaded through one upload box (a job's, or null: All documents), with what happened to each. -->
-  <ng-template #queueList let-job>
-    @let items = queueFor(job);
-    @if (items.length) {
-      <ul class="queue" aria-label="Uploads">
-        @for (item of items; track item.id) {
-          <li class="upload" [class]="item.status">
-            <span class="state" aria-hidden="true">
-              @switch (item.status) {
-                @case ('done') { ✓ }
-                @case ('failed') { ! }
-                @case ('conflict') { ? }
-                @case ('skipped') { – }
-                @case ('uploading') { ↑ }
-                @default { ○ }
+                    <span class="meta">Select files to link them to this job. Changes save immediately.</span>
+                    <ul class="checklist">
+                      @for (document of linkable(); track document.name) {
+                        @let linked = job.documents.includes(document.name);
+                        <li>
+                          <label [class.linked]="linked">
+                            <input type="checkbox" [checked]="linked" [disabled]="saving() || linking() || !!uploading()"
+                              (change)="toggleLink(document.name)" />
+                            <span class="file">
+                              <span class="name">{{ document.name }}</span>
+                              @if (summary(document)) {
+                                <span class="meta" [title]="detailsTitle(document)">{{ summary(document) }}</span>
+                              }
+                            </span>
+                          </label>
+                        </li>
+                      } @empty {
+                        <li class="blank">No matching files.</li>
+                      }
+                    </ul>
+                  }
+                </section>
               }
-            </span>
-            <span class="file">
-              <span class="name" [title]="item.name">{{ item.name }}</span>
-              <span class="details">{{ uploadText(item) }}</span>
-            </span>
-            @if (item.status === 'conflict') {
-              <span class="choices" role="group" [attr.aria-label]="'What to do with ' + item.name">
-                @if (item.existing) {
-                  <button type="button" class="secondary small" (click)="resolve(item, 'replace')" title="The old file goes; its job links stay with the new one">
-                    Replace
-                  </button>
-                }
-                <button type="button" class="primary small" (click)="resolve(item, 'keep')">Keep both</button>
-                <button type="button" class="link" (click)="resolve(item, 'skip')">Skip</button>
+            </div>
+          }
+        } @else if (page() === 'documents') {
+          <ng-container *ngTemplateOutlet="dropZone; context: { $implicit: null }" />
+          <section class="sheet" aria-label="Document library">
+            <div class="tools">
+              <label class="find">
+                <match-icon name="search" />
+                <input type="search" aria-label="Filter documents" placeholder="Search by file, name, role or type"
+                  [value]="documentFilter()" (input)="documentFilter.set($any($event.target).value)" />
+              </label>
+              <span class="meta" aria-live="polite">
+                {{ listed().length === documents().length ? '' : listed().length + ' of ' }}{{ documents().length }}
+                {{ documents().length === 1 ? 'file' : 'files' }}
               </span>
-            } @else if (item.status === 'failed') {
-              <button type="button" class="secondary small" (click)="retry(item)">Retry</button>
-            }
-          </li>
+              <label class="options push">
+                <select aria-label="Filter by job link" [value]="linkStatus()" (change)="filterByLink($any($event.target).value)">
+                  <option value="">All documents</option>
+                  <option value="linked">Linked ({{ documents().length - unlinked() }})</option>
+                  <option value="unlinked">Unlinked ({{ unlinked() }})</option>
+                </select>
+              </label>
+            </div>
+            <table aria-label="Uploaded documents">
+              <thead>
+                <tr>
+                  <th scope="col">File</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Linked jobs</th>
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (document of listed(); track document.name) {
+                  @let name = document.name;
+                  <tr [class.active]="editing() === name || confirmingDocument() === name">
+                    <td class="file-cell">
+                      <div class="subject">
+                        <span class="tile"><match-icon name="file" /></span>
+                        <span class="file">
+                          <a class="name" [href]="fileUrl(name)" target="_blank" rel="noopener noreferrer" [title]="'Open ' + name">{{ name }}</a>
+                          @if (summary(document)) {
+                            <span class="meta" [title]="detailsTitle(document)">{{ summary(document) }}</span>
+                          }
+                        </span>
+                      </div>
+                    </td>
+                    <td><span class="pill" [class.muted]="!document.type">{{ typeText(document) }}</span></td>
+                    <td class="jobs-cell">
+                      @for (job of document.jobs; track job.id) {
+                        <a [routerLink]="['/admin/jobs', job.id]">{{ job.title }}</a>
+                      } @empty {
+                        <span class="meta">Unlinked</span>
+                      }
+                    </td>
+                    <td class="row-actions">
+                      <button type="button" class="icon" (click)="toggleEditing(document)" [attr.aria-expanded]="editing() === name"
+                        [attr.aria-label]="'Change the type of ' + name" title="Change type">
+                        <match-icon name="edit" />
+                      </button>
+                      <button type="button" class="icon delete" (click)="confirmDelete(name)"
+                        [attr.aria-label]="'Delete ' + name" title="Delete">
+                        <match-icon name="trash" />
+                      </button>
+                    </td>
+                  </tr>
+                  @if (editing() === name) {
+                    <tr class="subrow">
+                      <td colspan="4">
+                        <div class="options">
+                          <select aria-label="Document type" (change)="picked.set(+$any($event.target).value)" (keydown.escape)="editing.set('')">
+                            @if (picked() < 0) {
+                              <option value="-1" disabled selected>Choose a type</option>
+                            }
+                            @for (choice of choices(); track choice.text; let i = $index) {
+                              <option [value]="i" [selected]="i === picked()">{{ choice.text }}</option>
+                            }
+                          </select>
+                          <button type="button" class="primary" [disabled]="!canSave(document)" (click)="saveType(name)">Save</button>
+                          <button type="button" class="link" (click)="editing.set('')">Cancel</button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                  @if (confirmingDocument() === name) {
+                    <tr class="subrow">
+                      <td colspan="4">
+                        <div class="options confirm" role="group" aria-label="Confirm delete">
+                          <span>Delete {{ name }} from search and every job? This cannot be undone.</span>
+                          <button type="button" class="danger" (click)="deleteDocument(name)">Delete</button>
+                          <button type="button" class="link" (click)="confirmingDocument.set('')">Keep</button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr class="subrow">
+                    <td colspan="4" class="blank">{{ documents().length ? 'No documents match these filters.' : 'No documents uploaded yet.' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
         }
-      </ul>
-      @if (!uploading() && !hasPending(job)) {
-        <button type="button" class="link clear" (click)="clearFinished(job)">Clear this list</button>
-      }
-    }
-  </ng-template>
 
-  <!-- Messages stay at the bottom of the screen, so they're seen wherever the change was made. -->
-  <div class="messages" aria-live="polite">
-    @if (error()) {
-      <p class="toast error" role="alert">
-        <span>{{ error() }}</span>
-        <button type="button" class="icon" (click)="clearMessages()" aria-label="Close the message">✕</button>
-      </p>
-    } @else if (notice()) {
-      <p class="toast notice">
-        <span>{{ notice() }}</span>
-        <button type="button" class="icon" (click)="clearMessages()" aria-label="Close the message">✕</button>
-      </p>
+        <!-- The document library and each job have separate queues. -->
+        <ng-template #dropZone let-job>
+          @let key = job === null ? 'all' : 'job';
+          <label class="drop" [class.dragging]="dragging() === key" [class.busy]="!!uploading()"
+            (dragover)="$event.preventDefault(); dragging.set(key)" (dragleave)="dragging.set('')" (drop)="onDrop($event, job)">
+            <input class="visually-hidden" type="file" multiple accept=".pdf,.docx,.txt,.md" (change)="onPick($event, job)" />
+            <span class="tile"><match-icon name="upload" [size]="21" /></span>
+            <span>
+              <strong>{{ uploading() ? 'Uploading ' + uploading() + '…' : job === null ? 'Upload documents' : 'Upload and link résumés' }}</strong>
+              <span class="meta">Drop files here or click to browse. PDF, DOCX, TXT or MD up to 20 MB each.</span>
+            </span>
+          </label>
+          @let items = queueFor(job);
+          @if (items.length) {
+            <ul class="queue" aria-label="Uploads">
+              @for (item of items; track item.id) {
+                <li class="upload" [class]="item.status">
+                  <span class="state" aria-hidden="true">
+                    @switch (item.status) {
+                      @case ('done') { ✓ }
+                      @case ('failed') { ! }
+                      @case ('conflict') { ? }
+                      @case ('skipped') { – }
+                      @case ('uploading') { ↑ }
+                      @default { ○ }
+                    }
+                  </span>
+                  <span class="file">
+                    <span class="name" [title]="item.name">{{ item.name }}</span>
+                    <span class="details">{{ uploadText(item) }}</span>
+                  </span>
+                  @if (item.status === 'conflict') {
+                    <span class="choices" role="group" [attr.aria-label]="'What to do with ' + item.name">
+                      @if (item.existing) {
+                        <button type="button" class="secondary small" (click)="resolve(item, 'replace')" title="The old file goes; its job links stay with the new one">
+                          Replace
+                        </button>
+                      }
+                      <button type="button" class="primary small" (click)="resolve(item, 'keep')">Keep both</button>
+                      <button type="button" class="link" (click)="resolve(item, 'skip')">Skip</button>
+                    </span>
+                  } @else if (item.status === 'failed') {
+                    <button type="button" class="secondary small" (click)="retry(item)">Retry</button>
+                  }
+                </li>
+              }
+            </ul>
+            @if (!uploading() && !hasPending(job)) {
+              <button type="button" class="link clear" (click)="clearFinished(job)">Clear this list</button>
+            }
+          }
+        </ng-template>
+      </div>
     }
-  </div>
+    @if (error() || notice()) {
+      <div class="message" [class.failed]="error()" [attr.role]="error() ? 'alert' : 'status'">
+        <match-icon [name]="error() ? 'help' : 'check'" />
+        <span>{{ error() || notice() }}</span>
+        <button type="button" (click)="clearMessages()" aria-label="Dismiss message"><match-icon name="close" /></button>
+      </div>
+    }
+  </admin-shell>
 }

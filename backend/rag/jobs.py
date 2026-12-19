@@ -264,6 +264,12 @@ def link(job_id, name):
     register_document(name, job_id)
 
 
+def document_ids():
+    """Stable identities for profile links, including résumés without a job."""
+    with database() as db:
+        return dict(db.execute("SELECT name, id FROM documents"))
+
+
 def jobs_by_document():
     """{file name: [{id, title}, ...]}: the jobs each résumé is linked to, by title."""
     with database() as db:
