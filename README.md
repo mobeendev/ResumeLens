@@ -54,11 +54,11 @@ The [matching rules](backend/rag/skills.py) count *Web API* as an API mention an
 
 [Windows](#windows-powershell) · [macOS](#macos) · [Linux](#linux-manual-start)
 
-Install Git, Docker with Compose v2 and Node.js 24.x (24.15 or later) with npm. Start Docker Desktop on Windows or macOS. Clone the branch and run the setup for your operating system from the repository root.
+Install Git, Docker with Compose v2 and Node.js 24.x (24.15 or later) with npm. Start Docker Desktop on Windows or macOS. Clone the repository and run the setup for your operating system from the repository root.
 
 ```sh
-git clone --branch admin-jobs https://github.com/mobeendev/learning-rag-demo.git
-cd learning-rag-demo
+git clone https://github.com/mobeendev/ResumeLens.git
+cd ResumeLens
 ```
 
 Each setup copies [the environment template](backend/.env.example) if needed. In `backend/.env`, set `OPENAI_API_KEY` to a key with access to `gpt-5.4-mini` and `text-embedding-3-small`. Choose a separate, strong `ADMIN_PASSWORD` for Admin. Restart the backend after changing either value.
